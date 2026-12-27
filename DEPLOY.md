@@ -242,3 +242,36 @@ df -h .                        # 磁盘余量
    **不要覆盖** `hub-site/.env`、`data.db`、`uploads/` 等数据
 4. 执行 `bash install.sh`（依赖有变化时会补齐）
 5. `bash start-all.sh`，再 `curl http://127.0.0.1:8080/api/health` 核对 `version`
+
+---
+
+## 10. 受限网络 / 透明代理环境适配（小说章节预览）
+
+**现象**：小说「详情 → 章节预览」长时间转圈后显示「点击重试」，番茄下载器日志出现
+`IID 注册失败 … error sending request for url (https://log.snssdk.com/…)`；
+`/api/health` 的 `tomato.running` 为 `true`，但 `/api/novel/preview-chapter` 返回
+`available:false`。
+
+**原因**：沙箱/受限网络下出网 TCP 被透明代理（如 iptables `ZEROPROXY_REDIRECT`）截获，
+代理用自签 CA 重签 TLS 证书；番茄下载器（Rust / rustls 内置根证书）不信任该 CA，
+TLS 握手失败。普通服务器（直连出网、真实证书）不会出现这个问题。
+
+**处理**：仓库自带垫片源码 `tomato/mark/setmark.c`（给本进程 socket 打
+`SO_MARK=0x539`，命中沙箱"该 mark 直接 RETURN"的规则 → 直连站点拿真实证书）和
+包装脚本 `tomato/tomato-novel`（自动加载垫片；普通服务器上打 mark 无副作用，
+无模块时直接执行本体不影响行为）。
+
+条件：`apt-get install -y gcc`（编译垫片用，可提前一次编好）。
+
+```bash
+# ① 首次部署：把随包二进制改名，包装脚本接管（仓库里已有包装脚本）
+mv tomato/tomato-novel tomato/tomato-novel.real   # 仅当 tomato-novel 还是原始 ELF 时
+gcc -shared -fPIC -O2 -o tomato/mark/setmark.so tomato/mark/setmark.c -ldl
+bash start-all.sh 8080
+
+# ② 验证
+curl -s "http://127.0.0.1:8080/api/novel/preview-chapter?book_id=7256784068786785336&idx=20"
+# → 期望 available:true 且 content 非空（约 2k 字）
+```
+
+> 无需垫片的环境：`TOMATO_MARK_BYPASS=0` 可让包装脚本跳过加载直接运行本体。

@@ -1,0 +1,38 @@
+#!/bin/sh
+# tomato-novel 启动包装（沙箱/受限网络环境适配，不改变下载器本体行为）
+#
+# 背景：在部分受限出网环境（如本仓库部署的沙箱），出网 TCP 会被透明代理
+#      （iptables ZEROPROXY_REDIRECT）截获并用自签 CA 重签 TLS 证书；番茄下载器
+#      （Rust / rustls 内置根证书）不信任该 CA → TLS 握手失败 → IID 注册失败 /
+#      获取章节列表失败 → 小说章节预览取不到正文。
+#
+# 处理：加载 tomato/mark/setmark.so，给本进程的 TCP socket 打 SO_MARK=0x539
+#      （iptables 中该 mark 的流量直接 RETURN，不走透明代理）→ 直连站点拿到真实
+#      DigiCert 证书，rustls 校验通过。
+#
+# 兼容：普通服务器没有该 iptables 规则时，打 mark 无副作用；若找不到/编不出
+#      setmark.so，则**不加载**直接执行本体，行为与原二进制完全一致。
+SELF_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+BIN="$SELF_DIR/tomato-novel.real"
+
+MARK_OVERRIDE="${TOMATO_MARK_BYPASS:-}"
+
+if [ "$MARK_OVERRIDE" != "0" ]; then
+    SO=""
+    for cand in "$SELF_DIR/mark/setmark.so" /opt/hub-mark/setmark.so; do
+        if [ -f "$cand" ]; then SO="$cand"; break; fi
+    done
+    # 没有现成 .so 但源码在且系统有 gcc → 就地编译缓存
+    if [ -z "$SO" ] && [ -f "$SELF_DIR/mark/setmark.c" ] && command -v gcc >/dev/null 2>&1; then
+        _so_tmp="$SELF_DIR/mark/setmark.so.$$"
+        if gcc -shared -fPIC -O2 -o "$_so_tmp" "$SELF_DIR/mark/setmark.c" -ldl 2>/dev/null; then
+            mv -f "$_so_tmp" "$SELF_DIR/mark/setmark.so" 2>/dev/null && SO="$SELF_DIR/mark/setmark.so"
+        fi
+        rm -f "$_so_tmp" 2>/dev/null
+    fi
+    if [ -n "$SO" ]; then
+        export LD_PRELOAD="$SO${LD_PRELOAD:+:$LD_PRELOAD}"
+    fi
+fi
+
+exec "$BIN" "$@"

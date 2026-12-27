@@ -20,7 +20,12 @@ hub-site/tomato-data/
 
 # ── 二进制程序（番茄下载器，体积大且非源码）────────────
 hub-site/tomato-bin/tomato-novel
-tomato/tomato-novel*
+tomato/tomato-novel.real
+# 编译产物（源码 tomato/mark/setmark.c 已入库，可用 gcc 就地重建）
+tomato/mark/*.so
+tomato/mark/*.so.*
+# 启动包装脚本 tomato/tomato-novel 需要入库（环境适配，约 1KB 文本）→ 用 ! 放行
+!tomato/tomato-novel
 
 # ── 系统 / 编辑器 ────────────────────────────────────────
 .DS_Store
