@@ -20,7 +20,7 @@ hub-site/tomato-data/
 
 # ── 二进制程序（番茄下载器，体积大且非源码）────────────
 hub-site/tomato-bin/tomato-novel
-tomato/tomato-novel
+tomato/tomato-novel*
 
 # ── 系统 / 编辑器 ────────────────────────────────────────
 .DS_Store

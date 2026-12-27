@@ -6326,7 +6326,34 @@ def _tomato_trigger_range(book_id: str, start: int, end: int) -> None:
     try:
         key = (start, end)
         if _tomato_range_cache.get(str(book_id)) == key:
-            return
+            # ★ 缓存命中不再无条件短路：必须先确认"上次触发的任务仍然有效"
+            #   （进行中，或已完成且已保存章节数覆盖本次上界）。
+            #   若任务已 failed/error（例如网络抖动、番茄报错），旧缓存会让后续
+            #   "点击重试"永远拿不到新任务 → 该章预览永久卡在失败态。
+            #   此时清掉缓存并继续向下走，重新创建任务（只影响"失败后可重试"，
+            #   不改变正常路径的去重语义）。
+            _still_ok = False
+            try:
+                for _j in _tomato_jobs():
+                    if _j.get("book_id") != str(book_id):
+                        continue
+                    _st = _j.get("state")
+                    if _st in ("queued", "running", "working"):
+                        _still_ok = True
+                        break
+                    if _st == "done":
+                        try:
+                            _saved = (_j.get("progress") or {}).get("saved_chapters") or 0
+                        except Exception:
+                            _saved = 0
+                        if _saved >= end:
+                            _still_ok = True
+                            break
+            except Exception:
+                _still_ok = False
+            if _still_ok:
+                return
+            _tomato_range_cache.pop(str(book_id), None)
         jobs = _tomato_jobs()
         for j in jobs:
             if j.get("book_id") != str(book_id):
