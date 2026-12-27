@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>网页资源提取器 v2</title>
+<link rel="stylesheet" href="/css/style.css?v=4.0">
+<style>
+:root {
+  --card-bg: var(--card, #1e1e2a);
+  --border-color: rgba(255,255,255,.08);
+  --tag-video: #e74c3c;
+  --tag-audio: #9b59b6;
+  --tag-image: #2ecc71;
+  --tag-document: #3498db;
+  --tag-other: #95a5a6;
+  --tag-unknown: #7f8c8d;
+}
+.re-page { display:flex; flex-direction:column; min-height:100vh; background:var(--bg); }
+.re-header { display:flex; align-items:center; gap:12px; padding:12px 16px; background:var(--card); border-bottom:1px solid rgba(255,255,255,.04); flex-shrink:0; position:sticky; top:0; z-index:10; }
+.re-header h2 { font-size:.95rem; font-weight:600; flex:1; color:var(--text); margin:0; }
+.re-back-btn { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08); color:var(--text-secondary); border-radius:var(--radius); padding:6px 14px; font-size:.78rem; cursor:pointer; transition:all .2s; font-family:inherit; text-decoration:none; display:inline-flex; align-items:center; gap:4px; }
+.re-back-btn:hover { background:rgba(255,255,255,.12); color:var(--text); }
+.re-body { padding:16px; flex:1; max-width:960px; width:100%; margin:0 auto; overflow-y:auto; }
+
+/* 输入区 */
+.re-input-area { background:var(--card); border:1px solid var(--border-color); border-radius:var(--radius); padding:16px; margin-bottom:16px; }
+.re-url-row { display:flex; gap:8px; }
+.re-url-input { flex:1; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1); border-radius:8px; padding:10px 14px; color:var(--text); font-size:.85rem; font-family:inherit; outline:none; transition:border .2s; }
+.re-url-input:focus { border-color:var(--accent); }
+.re-url-input::placeholder { color:var(--muted); }
+.re-extract-btn { background:var(--accent); color:#000; border:none; border-radius:8px; padding:10px 20px; font-size:.85rem; font-weight:600; cursor:pointer; transition:all .2s; white-space:nowrap; font-family:inherit; display:flex; align-items:center; gap:6px; }
+.re-extract-btn:hover { opacity:.85; transform:translateY(-1px); }
+.re-extract-btn:disabled { opacity:.4; cursor:not-allowed; transform:none; }
+.re-extract-btn .spinner { display:inline-block; width:14px; height:14px; border:2px solid rgba(0,0,0,.2); border-top-color:#000; border-radius:50%; animation:spin .6s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+
+/* 请求模式选择器 */
+.re-mode-row { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
+.re-mode-btn { background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); color:var(--text-secondary); border-radius:8px; padding:6px 14px; font-size:.75rem; cursor:pointer; transition:all .2s; font-family:inherit; display:flex; align-items:center; gap:5px; }
+.re-mode-btn:hover { background:rgba(255,255,255,.08); color:var(--text); }
+.re-mode-btn.active { background:rgba(0,229,255,.12); border-color:var(--accent); color:var(--accent); }
+.re-mode-btn .mode-badge { font-size:.6rem; background:rgba(255,255,255,.08); padding:1px 6px; border-radius:4px; }
+
+/* 高级选项 */
+.re-advanced-panel { display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border-color); }
+.re-advanced-panel.open { display:block; }
+.re-adv-row { display:flex; gap:8px; margin-bottom:8px; align-items:center; flex-wrap:wrap; }
+.re-adv-label { color:var(--muted); font-size:.72rem; min-width:65px; flex-shrink:0; }
+.re-adv-input { flex:1; min-width:120px; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1); border-radius:6px; padding:6px 10px; color:var(--text); font-size:.78rem; font-family:inherit; outline:none; }
+.re-adv-input:focus { border-color:var(--accent); }
+.re-adv-select { background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1); border-radius:6px; padding:6px 10px; color:var(--text); font-size:.78rem; font-family:inherit; outline:none; cursor:pointer; }
+.re-adv-select:focus { border-color:var(--accent); }
+.re-adv-checkbox { margin:0; accent-color:var(--accent); }
+
+/* 错误提示 */
+.re-error { background:rgba(231,76,60,.12); border:1px solid rgba(231,76,60,.25); border-radius:var(--radius); padding:12px 16px; color:#e74c3c; font-size:.82rem; margin-bottom:16px; display:none; }
+
+/* 页面信息 */
+.re-page-info { background:var(--card); border:1px solid var(--border-color); border-radius:var(--radius); padding:12px 16px; margin-bottom:16px; display:none; }
+.re-page-title { color:var(--text); font-size:.9rem; font-weight:600; margin-bottom:4px; }
+.re-page-url { color:var(--muted); font-size:.72rem; word-break:break-all; }
+.re-page-meta { color:var(--muted); font-size:.7rem; margin-top:6px; display:flex; gap:8px; flex-wrap:wrap; }
+.re-page-meta span { background:rgba(255,255,255,.05); padding:2px 8px; border-radius:4px; }
+.re-stats { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+.re-stat-badge { padding:3px 10px; border-radius:10px; font-size:.7rem; font-weight:600; }
+.re-stat-badge.video { background:var(--tag-video); color:#fff; }
+.re-stat-badge.audio { background:var(--tag-audio); color:#fff; }
+.re-stat-badge.image { background:var(--tag-image); color:#fff; }
+.re-stat-badge.pdf { background:#e74c3c; color:#fff; }
+.re-stat-badge.doc { background:#3498db; color:#fff; }
+.re-stat-badge.xls { background:#27ae60; color:#fff; }
+.re-stat-badge.ppt { background:#e67e22; color:#fff; }
+.re-stat-badge.txt { background:#95a5a6; color:#fff; }
+.re-stat-badge.ebook { background:#9b59b6; color:#fff; }
+.re-stat-badge.archive { background:#f1c40f; color:#000; }
+.re-stat-badge.executable { background:#2c3e50; color:#fff; }
+.re-stat-badge.other { background:var(--tag-other); color:#fff; }
+
+/* 资源列表 */
+.re-section { margin-bottom:20px; display:none; }
+.re-section-title { font-size:.82rem; font-weight:600; color:var(--text); margin-bottom:10px; display:flex; align-items:center; gap:8px; }
+.re-section-count { font-size:.72rem; color:var(--muted); font-weight:400; }
+.re-grid { display:grid; grid-template-columns:1fr; gap:8px; }
+@media (min-width:600px) { .re-grid { grid-template-columns:repeat(2,1fr); } }
+@media (min-width:800px) { .re-grid { grid-template-columns:repeat(3,1fr); } }
+
+.re-card { background:var(--card); border:1px solid var(--border-color); border-radius:var(--radius); padding:12px; display:flex; flex-direction:column; gap:6px; transition:border .2s; position:relative; }
+.re-card:hover { border-color:var(--accent); }
+.re-card-filename { color:var(--text); font-size:.78rem; font-weight:500; word-break:break-all; line-height:1.4; }
+.re-card-meta { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.re-card-type { font-size:.65rem; font-weight:600; padding:2px 8px; border-radius:8px; text-transform:uppercase; }
+.re-card-type.video { background:rgba(231,76,60,.18); color:var(--tag-video); }
+.re-card-type.audio { background:rgba(155,89,182,.18); color:var(--tag-audio); }
+.re-card-type.image { background:rgba(46,204,113,.18); color:var(--tag-image); }
+.re-card-type.pdf { background:rgba(231,76,60,.12); color:#e74c3c; }
+.re-card-type.doc { background:rgba(52,152,219,.18); color:#3498db; }
+.re-card-type.xls { background:rgba(39,174,96,.18); color:#27ae60; }
+.re-card-type.ppt { background:rgba(230,126,34,.18); color:#e67e22; }
+.re-card-type.txt { background:rgba(149,165,166,.18); color:#95a5a6; }
+.re-card-type.ebook { background:rgba(155,89,182,.12); color:#9b59b6; }
+.re-card-type.archive { background:rgba(241,196,15,.18); color:#f1c40f; }
+.re-card-type.executable { background:rgba(52,73,94,.18); color:#2c3e50; }
+.re-card-type.other { background:rgba(149,165,166,.18); color:var(--tag-other); }
+.re-card-type.unknown { background:rgba(127,140,141,.18); color:var(--tag-unknown); }
+.re-card-size { color:var(--muted); font-size:.68rem; }
+.re-card-domain { color:var(--muted); font-size:.65rem; }
+.re-card-actions { display:flex; gap:6px; margin-top:2px; flex-wrap:wrap; }
+.re-card-btn { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08); color:var(--text-secondary); border-radius:6px; padding:4px 10px; font-size:.7rem; cursor:pointer; transition:all .2s; text-decoration:none; display:inline-flex; align-items:center; gap:4px; font-family:inherit; }
+.re-card-btn:hover { background:rgba(255,255,255,.12); color:var(--text); }
+.re-card-btn.dl { background:rgba(0,229,255,.1); border-color:rgba(0,229,255,.2); color:var(--accent); }
+.re-card-btn.dl:hover { background:rgba(0,229,255,.2); }
+
+/* 筛选栏 */
+.re-filter-bar { display:none; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:14px; padding:10px 14px; background:var(--card); border:1px solid var(--border-color); border-radius:var(--radius); }
+.re-filter-types { display:flex; gap:4px; flex-wrap:wrap; flex:1; }
+.re-filter-btn { background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.06); color:var(--text-secondary); border-radius:6px; padding:4px 10px; font-size:.72rem; cursor:pointer; transition:all .2s; font-family:inherit; }
+.re-filter-btn:hover { background:rgba(255,255,255,.08); color:var(--text); }
+.re-filter-btn.active { background:rgba(0,229,255,.12); border-color:var(--accent); color:var(--accent); }
+.re-dedup-btn { background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); color:var(--text-secondary); border-radius:6px; padding:4px 10px; font-size:.72rem; cursor:pointer; transition:all .2s; font-family:inherit; white-space:nowrap; }
+.re-dedup-btn:hover { background:rgba(255,255,255,.08); color:var(--text); }
+.re-dedup-btn.off { opacity:.5; }
+.re-card.re-duplicate { display:none; }
+.re-card.re-duplicate.show { display:flex; }
+.re-card .dup-badge { font-size:.6rem; background:rgba(255,165,0,.15); color:#ffa500; padding:1px 6px; border-radius:4px; margin-left:4px; }
+
+/* 图片预览 */
+.re-img-preview { max-width:100%; max-height:120px; width:auto; height:auto; border-radius:6px; object-fit:contain; cursor:pointer; margin-top:4px; background:rgba(0,0,0,.03); }
+.re-img-preview:hover { opacity:.85; }
+
+/* 加载中骨架 */
+.re-skeleton { background:var(--card); border:1px solid var(--border-color); border-radius:var(--radius); padding:16px; margin-bottom:16px; display:none; }
+.re-skeleton-bar { height:14px; background:rgba(255,255,255,.06); border-radius:6px; margin-bottom:8px; animation:skeleton-pulse 1.5s ease-in-out infinite; }
+.re-skeleton-bar:last-child { width:60%; margin-bottom:0; }
+@keyframes skeleton-pulse { 0%,100% { opacity:.4; } 50% { opacity:.8; } }
+
+/* 空状态 */
+.re-empty { text-align:center; padding:40px 20px; color:var(--muted); display:none; }
+.re-empty-icon { font-size:2.5rem; margin-bottom:12px; opacity:.4; }
+.re-empty-text { font-size:.85rem; }
+
+/* 全屏预览 */
+.re-lightbox { display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,.92); align-items:center; justify-content:center; cursor:pointer; }
+.re-lightbox.open { display:flex; }
+.re-lightbox img { max-width:90vw; max-height:90vh; border-radius:8px; }
+.re-lightbox-close { position:absolute; top:16px; right:16px; color:#fff; font-size:1.5rem; cursor:pointer; background:rgba(0,0,0,.4); width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+</style>
+</head>
+<body class="re-page">
+<div class="re-header">
+  <a href="/tools.html" class="re-back-btn">← 工具箱</a>
+  <h2>🔍 网页资源提取器 v2</h2>
+</div>
+<div class="re-body">
+  <!-- 输入区 -->
+  <div class="re-input-area">
+    <div class="re-url-row">
+      <input type="url" class="re-url-input" id="reUrl" placeholder="粘贴网页链接，例如 https://example.com/video.html" autocomplete="url" spellcheck="false">
+      <button class="re-extract-btn" id="reExtractBtn" onclick="startExtract()">🔍 提取资源</button>
+    </div>
+    <!-- 请求模式 -->
+    <div class="re-mode-row">
+      <button class="re-mode-btn" data-mode="stealth" onclick="selectMode('stealth')">
+        🛡️ Stealth <span class="mode-badge">推荐</span>
+      </button>
+      <button class="re-mode-btn" data-mode="fast" onclick="selectMode('fast')">
+        ⚡ Fast
+      </button>
+      <button class="re-mode-btn" data-mode="dynamic" onclick="selectMode('dynamic')">
+        🌐 Dynamic <span class="mode-badge">自动点击+滚动</span>
+      </button>
+      <span style="flex:1;min-width:8px"></span>
+      <button class="re-mode-btn" onclick="toggleAdvanced()">⚙️ 高级选项 ▾</button>
+    </div>
+
+    <!-- 高级选项 -->
+    <div class="re-advanced-panel" id="reAdvanced">
+      <div class="re-adv-row">
+        <span class="re-adv-label">TLS 指纹</span>
+        <select class="re-adv-select" id="reImpersonate">
+          <option value="">自动选择</option>
+          <option value="chrome124">Chrome 124</option>
+          <option value="chrome120">Chrome 120</option>
+          <option value="chrome116">Chrome 116</option>
+          <option value="chrome110">Chrome 110</option>
+        </select>
+        <span class="re-adv-label">UA</span>
+        <input class="re-adv-input" id="reUA" placeholder="留空自动匹配指纹" style="flex:1.5">
+      </div>
+      <div class="re-adv-row">
+        <span class="re-adv-label">Referer</span>
+        <input class="re-adv-input" id="reReferer" placeholder="留空自动从 URL 提取">
+        <span class="re-adv-label">Cookie</span>
+        <input class="re-adv-input" id="reCookie" placeholder="Cookie（用于登录态）" style="flex:1.5">
+      </div>
+      <div class="re-adv-row">
+        <span class="re-adv-label">代理</span>
+        <input class="re-adv-input" id="reProxy" placeholder="http://127.0.0.1:7890（可选）" style="flex:2">
+      </div>
+      <div class="re-adv-row">
+        <span class="re-adv-label">深度扫描</span>
+        <label style="color:var(--text-secondary);font-size:.72rem;display:flex;align-items:center;gap:4px;cursor:pointer;">
+          <input type="checkbox" id="reDeep" checked class="re-adv-checkbox"> 扫描 &lt;a&gt; 中的文件链接
+        </label>
+        <span class="re-adv-label">同级最大资源数</span>
+        <input class="re-adv-input" id="reMaxRes" value="500" style="width:60px;flex:none">
+      </div>
+      <div class="re-adv-row" id="reDynamicOptions" style="display:none;border-top:1px solid var(--border-color);padding-top:8px;">
+        <span class="re-adv-label" style="color:var(--accent);font-weight:600;">Dynamic 选项</span>
+        <label style="color:var(--text-secondary);font-size:.72rem;display:flex;align-items:center;gap:4px;cursor:pointer;">
+          <input type="checkbox" id="reAutoClick" checked class="re-adv-checkbox"> 自动点击"加载更多"
+        </label>
+        <label style="color:var(--text-secondary);font-size:.72rem;display:flex;align-items:center;gap:4px;cursor:pointer;">
+          <input type="checkbox" id="reAutoScroll" checked class="re-adv-checkbox"> 自动滚动到底部
+        </label>
+        <span class="re-adv-label">最大搜索深度</span>
+        <input class="re-adv-input" id="reMaxClicks" value="12" style="width:50px;flex:none">
+      </div>
+      <div class="re-adv-row" style="border-top:1px solid var(--border-color);padding-top:8px;">
+        <span class="re-adv-label">等待选择器</span>
+        <input class="re-adv-input" id="reWaitSel" placeholder="CSS 选择器，如 .content-loaded" style="flex:1">
+        <span class="re-adv-label">点击选择器</span>
+        <input class="re-adv-input" id="reClickSel" placeholder="CSS 选择器，如 .show-more-btn" style="flex:1">
+      </div>
+    </div>
+  </div>
+
+  <!-- 错误 -->
+  <div class="re-error" id="reError"></div>
+
+  <!-- 页面信息 -->
+  <div class="re-page-info" id="rePageInfo">
+    <div class="re-page-title" id="rePageTitle"></div>
+    <div class="re-page-url" id="rePageUrl"></div>
+    <div class="re-page-meta" id="rePageMeta"></div>
+    <div class="re-stats" id="reStats"></div>
+  </div>
+
+  <!-- 筛选栏 + 去重开关 -->
+  <div class="re-filter-bar" id="reFilterBar" style="display:none">
+    <div class="re-filter-types">
+      <button class="re-filter-btn active" data-type="all" onclick="filterByType('all')">全部</button>
+      <button class="re-filter-btn" data-type="video" onclick="filterByType('video')">🎬 视频</button>
+      <button class="re-filter-btn" data-type="audio" onclick="filterByType('audio')">🎵 音频</button>
+      <button class="re-filter-btn" data-type="image" onclick="filterByType('image')">🖼️ 图片</button>
+      <button class="re-filter-btn" data-type="pdf" onclick="filterByType('pdf')">📕 PDF</button>
+      <button class="re-filter-btn" data-type="doc" onclick="filterByType('doc')">📝 Word</button>
+      <button class="re-filter-btn" data-type="xls" onclick="filterByType('xls')">📊 Excel</button>
+      <button class="re-filter-btn" data-type="ppt" onclick="filterByType('ppt')">📽️ PPT</button>
+      <button class="re-filter-btn" data-type="txt" onclick="filterByType('txt')">📄 文本</button>
+      <button class="re-filter-btn" data-type="ebook" onclick="filterByType('ebook')">📚 电子书</button>
+      <button class="re-filter-btn" data-type="archive" onclick="filterByType('archive')">🗜️ 压缩包</button>
+      <button class="re-filter-btn" data-type="executable" onclick="filterByType('executable')">⚙️ 可执行</button>
+      <button class="re-filter-btn" data-type="other" onclick="filterByType('other')">📦 其他</button>
+    </div>
+    <button class="re-dedup-btn" id="reDedupBtn" onclick="toggleDedup()">📂 隐藏同名文件</button>
+  </div>
+
+  <!-- 加载中 -->
+  <div class="re-skeleton" id="reSkeleton" style="display:none">
+    <div class="re-skeleton-bar"></div>
+    <div class="re-skeleton-bar" style="width:85%"></div>
+    <div class="re-skeleton-bar" style="width:70%"></div>
+    <div class="re-skeleton-bar" style="width:45%"></div>
+  </div>
+
+  <!-- 空状态 -->
+  <div class="re-empty" id="reEmpty">
+    <div class="re-empty-icon">📭</div>
+    <div class="re-empty-text">在输入框粘贴网页链接，选择提取模式，点击"提取资源"开始扫描</div>
+  </div>
+
+  <!-- 资源列表各分类 -->
+  <div class="re-section" id="reSection-video">
+    <div class="re-section-title">🎬 视频 <span class="re-section-count" id="reCount-video"></span></div>
+    <div class="re-grid" id="reGrid-video"></div>
+  </div>
+  <div class="re-section" id="reSection-audio">
+    <div class="re-section-title">🎵 音频 <span class="re-section-count" id="reCount-audio"></span></div>
+    <div class="re-grid" id="reGrid-audio"></div>
+  </div>
+  <div class="re-section" id="reSection-image">
+    <div class="re-section-title">🖼️ 图片 <span class="re-section-count" id="reCount-image"></span></div>
+    <div class="re-grid" id="reGrid-image"></div>
+  </div>
+  <div class="re-section" id="reSection-pdf">
+    <div class="re-section-title">📕 PDF <span class="re-section-count" id="reCount-pdf"></span></div>
+    <div class="re-grid" id="reGrid-pdf"></div>
+  </div>
+  <div class="re-section" id="reSection-doc">
+    <div class="re-section-title">📝 Word <span class="re-section-count" id="reCount-doc"></span></div>
+    <div class="re-grid" id="reGrid-doc"></div>
+  </div>
+  <div class="re-section" id="reSection-xls">
+    <div class="re-section-title">📊 Excel <span class="re-section-count" id="reCount-xls"></span></div>
+    <div class="re-grid" id="reGrid-xls"></div>
+  </div>
+  <div class="re-section" id="reSection-ppt">
+    <div class="re-section-title">📽️ PPT <span class="re-section-count" id="reCount-ppt"></span></div>
+    <div class="re-grid" id="reGrid-ppt"></div>
+  </div>
+  <div class="re-section" id="reSection-txt">
+    <div class="re-section-title">📄 文本 <span class="re-section-count" id="reCount-txt"></span></div>
+    <div class="re-grid" id="reGrid-txt"></div>
+  </div>
+  <div class="re-section" id="reSection-ebook">
+    <div class="re-section-title">📚 电子书 <span class="re-section-count" id="reCount-ebook"></span></div>
+    <div class="re-grid" id="reGrid-ebook"></div>
+  </div>
+  <div class="re-section" id="reSection-archive">
+    <div class="re-section-title">🗜️ 压缩包 <span class="re-section-count" id="reCount-archive"></span></div>
+    <div class="re-grid" id="reGrid-archive"></div>
+  </div>
+  <div class="re-section" id="reSection-executable">
+    <div class="re-section-title">⚙️ 可执行文件 <span class="re-section-count" id="reCount-executable"></span></div>
+    <div class="re-grid" id="reGrid-executable"></div>
+  </div>
+  <div class="re-section" id="reSection-other">
+    <div class="re-section-title">📦 其他 <span class="re-section-count" id="reCount-other"></span></div>
+    <div class="re-grid" id="reGrid-other"></div>
+  </div>
+  <div class="re-section" id="reSection-unknown">
+    <div class="re-section-title">❓ 未分类 <span class="re-section-count" id="reCount-unknown"></span></div>
+    <div class="re-grid" id="reGrid-unknown"></div>
+  </div>
+</div>
+
+<!-- 全屏预览 -->
+<div class="re-lightbox" id="reLightbox" onclick="closeLightbox()">
+  <div class="re-lightbox-close">✕</div>
+  <img id="reLightboxImg" src="" alt="预览">
+</div>
+
+<script>
+let currentMode = 'stealth';
+
+function selectMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.re-mode-btn[data-mode]').forEach(b => {
+    b.classList.toggle('active', b.dataset.mode === mode);
+  });
+  // Dynamic 模式下显示额外选项
+  document.getElementById('reDynamicOptions').style.display = mode === 'dynamic' ? 'flex' : 'none';
+}
+
+function toggleAdvanced() {
+  const panel = document.getElementById('reAdvanced');
+  panel.classList.toggle('open');
+  document.querySelector('.re-mode-row button:last-child').textContent =
+    panel.classList.contains('open') ? '⚙️ 高级选项 ▴' : '⚙️ 高级选项 ▾';
+}
+
+function showError(msg) {
+  const el = document.getElementById('reError');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function hideError() {
+  document.getElementById('reError').style.display = 'none';
+}
+
+function openLightbox(src) {
+  document.getElementById('reLightboxImg').src = src;
+  document.getElementById('reLightbox').classList.add('open');
+}
+
+function closeLightbox() {
+  document.getElementById('reLightbox').classList.remove('open');
+}
+
+// 初始化默认模式
+selectMode('stealth');
+
+async function startExtract() {
+  const url = document.getElementById('reUrl').value.trim();
+  if (!url) {
+    showError('请输入网页链接');
+    return;
+  }
+
+  hideError();
+  document.getElementById('rePageInfo').style.display = 'none';
+  document.getElementById('reEmpty').style.display = 'none';
+  document.getElementById('reSkeleton').style.display = 'block';
+  const sections = ['video','audio','image','pdf','doc','xls','ppt','txt','ebook','archive','executable','other','unknown'];
+  sections.forEach(t => {
+    document.getElementById('reSection-'+t).style.display = 'none';
+    document.getElementById('reGrid-'+t).innerHTML = '';
+  });
+
+  const btn = document.getElementById('reExtractBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> 提取中...';
+
+  try {
+    const body = {
+      url: url,
+      fetcher_type: currentMode,
+      user_agent: document.getElementById('reUA').value.trim(),
+      referer: document.getElementById('reReferer').value.trim(),
+      cookies: document.getElementById('reCookie').value.trim(),
+      proxy: document.getElementById('reProxy').value.trim(),
+      deep_scan: document.getElementById('reDeep').checked,
+      max_resources: parseInt(document.getElementById('reMaxRes').value) || 500,
+      impersonate: document.getElementById('reImpersonate').value,
+      auto_click: document.getElementById('reAutoClick').checked,
+      auto_scroll: document.getElementById('reAutoScroll').checked,
+      max_clicks: parseInt(document.getElementById('reMaxClicks').value) || 12,
+      wait_selector: document.getElementById('reWaitSel').value.trim(),
+      click_selector: document.getElementById('reClickSel').value.trim(),
+    };
+
+    const resp = await fetch('/api/resource-extract', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ detail: `HTTP ${resp.status}` }));
+      throw new Error(err.detail || '提取失败');
+    }
+
+    const data = await resp.json();
+
+    // 显示页面信息
+    document.getElementById('rePageTitle').textContent = data.title || '（无标题）';
+    document.getElementById('rePageUrl').textContent = data.url;
+
+    // fetcher 元信息
+    const metaEl = document.getElementById('rePageMeta');
+    const modeLabels = { fast:'⚡ Fast', stealth:'🛡️ Stealth', dynamic:'🌐 Dynamic' };
+    metaEl.innerHTML = `
+      <span>模式: ${modeLabels[data.fetcher] || data.fetcher || currentMode}</span>
+      <span>TLS: ${data.impersonate || 'N/A'}</span>
+    `;
+
+    // 统计标签
+    const statsEl = document.getElementById('reStats');
+    statsEl.innerHTML = '';
+    if (data.stats) {
+      const typeNames = { video:'视频', audio:'音频', image:'图片', pdf:'PDF', doc:'Word', xls:'Excel', ppt:'PPT', txt:'文本', ebook:'电子书', archive:'压缩包', executable:'可执行文件', other:'其他', unknown:'未分类' };
+      for (const [t, count] of Object.entries(data.stats)) {
+        if (count > 0) {
+          const badge = document.createElement('span');
+          badge.className = 're-stat-badge ' + t;
+          badge.textContent = (typeNames[t] || t) + ': ' + count;
+          statsEl.appendChild(badge);
+        }
+      }
+    }
+    document.getElementById('rePageInfo').style.display = 'block';
+
+    // 渲染资源卡片（带同名去重）
+    const resources = data.resources || [];
+    let totalCards = 0;
+    const seenFilenames = new Map();  // filename → count
+
+    resources.forEach(r => {
+      const type = r.type || 'unknown';
+      const grid = document.getElementById('reGrid-' + type);
+      if (!grid) return;
+
+      // 同名计数
+      const baseName = r.filename.replace(/\.[^.]+$/, '');  // 去掉扩展名比较
+      const prev = seenFilenames.get(baseName) || 0;
+      seenFilenames.set(baseName, prev + 1);
+      const isDup = prev > 0;
+
+      const card = document.createElement('div');
+      card.className = 're-card' + (isDup ? ' re-duplicate' : '');
+      card.setAttribute('data-filename', r.filename);
+
+      const typeLabels = { video:'视频', audio:'音频', image:'图片', pdf:'PDF', doc:'Word', xls:'Excel', ppt:'PPT', txt:'文本', ebook:'电子书', archive:'压缩包', executable:'可执行文件', other:'其他', unknown:'未知' };
+
+      let html = '';
+      // 图片预览
+      if (type === 'image' && r.url.match(/\.(jpg|jpeg|png|gif|webp|bmp|svg|avif)(\?|$)/i)) {
+        const previewUrl = '/api/resource-proxy?url=' + encodeURIComponent(r.url) +
+          '&referer=' + encodeURIComponent(data.url || url) + '&mode=redirect';
+        html += '<img class="re-img-preview" src="' + previewUrl + '" onerror="this.style.display=\'none\'" ' +
+          'onclick="event.stopPropagation();openLightbox(\'' + r.url.replace(/'/g, "\\'") + '\')">';
+      }
+      html += '<div class="re-card-filename" title="' + r.filename.replace(/"/g, '&quot;') + '">' + r.filename + 
+        (isDup ? '<span class="dup-badge">同名</span>' : '') + '</div>';
+      html += '<div class="re-card-meta">';
+      html += '<span class="re-card-type ' + type + '">' + (typeLabels[type] || type) + '</span>';
+      html += '<span class="re-card-size">' + (r.size_str || '未知大小') + '</span>';
+      if (r.domain) {
+        html += '<span class="re-card-domain">' + r.domain + '</span>';
+      }
+      html += '</div>';
+      html += '<div class="re-card-actions">';
+      html += '<button class="re-card-btn dl" onclick="downloadResource(\'' + 
+        r.url.replace(/'/g, "\\'") + '\', \'' + 
+        (data.url || '').replace(/'/g, "\\'") + '\', \'' +
+        r.filename.replace(/'/g, "\\'") + '\')">⬇ 下载</button>';
+      html += '<button class="re-card-btn" onclick="openResource(\'' + 
+        r.url.replace(/'/g, "\\'") + '\', \'' +
+        r.filename.replace(/'/g, "\\'") + '\')">🔗 打开</button>';
+      html += '<button class="re-card-btn" onclick="copyUrl(\'' + r.url.replace(/'/g, "\\'") + '\')">📋 复制</button>';
+      html += '</div>';
+
+      card.innerHTML = html;
+      grid.appendChild(card);
+      totalCards++;
+    });
+
+    sections.forEach(t => {
+      const grid = document.getElementById('reGrid-' + t);
+      const count = grid.children.length;
+      if (count > 0) {
+        document.getElementById('reSection-' + t).style.display = 'block';
+        document.getElementById('reCount-' + t).textContent = '(' + count + ' 个)';
+      }
+    });
+
+    // 显示筛选栏（内联 display:none 优先级高于 CSS class，必须直接操作 style）
+    if (totalCards > 0) {
+      document.getElementById('reFilterBar').style.display = 'flex';
+      // 重置筛选状态（不覆盖有资源的 section 的 display 设置）
+      document.querySelectorAll('.re-filter-btn').forEach(b => b.classList.toggle('active', b.dataset.type === 'all'));
+    }
+
+    if (totalCards === 0) {
+      document.getElementById('reEmpty').style.display = 'block';
+      document.getElementById('reEmpty').querySelector('.re-empty-text').textContent =
+        '未发现可下载资源，请尝试切换到 Dynamic 模式（浏览器渲染）或检查链接是否正确';
+    }
+
+  } catch (err) {
+    showError(err.message || '提取过程中出现错误');
+  } finally {
+    document.getElementById('reSkeleton').style.display = 'none';
+    btn.disabled = false;
+    btn.innerHTML = '🔍 提取资源';
+  }
+}
+
+function copyUrl(text) {
+  navigator.clipboard.writeText(text).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+  });
+}
+
+// 按文件类型筛选
+function filterByType(type) {
+  document.querySelectorAll('.re-filter-btn').forEach(b => b.classList.toggle('active', b.dataset.type === type));
+  const sections = ['video','audio','image','pdf','doc','xls','ppt','txt','ebook','archive','executable','other','unknown'];
+  sections.forEach(t => {
+    const section = document.getElementById('reSection-' + t);
+    const grid = document.getElementById('reGrid-' + t);
+    if (!section || !grid) return;
+    if (type === 'all') {
+      // 恢复有资源卡片的 section
+      section.style.display = grid.children.length > 0 ? 'block' : 'none';
+    } else {
+      section.style.display = t === type && grid.children.length > 0 ? 'block' : 'none';
+    }
+  });
+}
+
+// 同名文件显示切换
+let _dedupOn = true;
+function toggleDedup() {
+  _dedupOn = !_dedupOn;
+  const btn = document.getElementById('reDedupBtn');
+  btn.textContent = _dedupOn ? '📂 隐藏同名文件' : '📂 显示同名文件';
+  btn.classList.toggle('off', !_dedupOn);
+  document.querySelectorAll('.re-card.re-duplicate').forEach(c => {
+    c.classList.toggle('show', !_dedupOn);
+  });
+}
+
+// 浏览器原生下载：优先直链（浏览器接管），代理作为兜底
+async function downloadResource(url, referer, filename) {
+  const isStream = filename && (filename.endsWith('.m3u8') || filename.endsWith('.m4s'));
+  
+  // 流媒体 → 无法浏览器原生下载，提示复制到外部播放器
+  if (isStream) {
+    const useExt = confirm('流媒体文件（m3u8/m4s）浏览器无法直接播放。\n■ 确定：复制链接到外部播放器（VLC/PotPlayer）\n■ 取消：在新标签页打开（可能显示空白）');
+    if (useExt) {
+      copyUrl(url);
+      return;
+    }
+    openInNewTab(url);
+    return;
+  }
+
+  // 普通文件：先用浏览器原生下载（直链 + download + target=_blank）
+  // 浏览器会接管下载，遇到跨域 CORS 限制时自动回退到新标签页打开
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename || 'download';
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  
+  // 如果浏览器不支持跨域 download（多数现代浏览器限制），
+  // 500ms 后尝试用代理下载作为兜底
+  setTimeout(async () => {
+    try {
+      const proxyUrl = '/api/resource-proxy?url=' + encodeURIComponent(url) +
+        '&referer=' + encodeURIComponent(referer || url) + '&filename=' + encodeURIComponent(filename || 'download');
+      const headResp = await fetch(proxyUrl, { method: 'HEAD', signal: AbortSignal.timeout(5000) });
+      if (headResp.ok) {
+        // 代理可用 → 用同源代理下载（download 属性生效）
+        const a2 = document.createElement('a');
+        a2.href = proxyUrl;
+        a2.download = filename || 'download';
+        a2.style.display = 'none';
+        document.body.appendChild(a2);
+        a2.click();
+        document.body.removeChild(a2);
+      }
+    } catch (e) {
+      // 代理也不可用，用户已在新标签页看到资源
+    }
+  }, 500);
+}
+
+// 打开资源：检查浏览器是否支持，不支持则提示
+function openResource(url, filename) {
+  // 检查是否是浏览器不原生支持的格式
+  const unsupportedExts = ['.m3u8', '.m4s', '.torrent'];
+  const isUnsupported = filename && unsupportedExts.some(ext => filename.toLowerCase().endsWith(ext));
+  
+  if (isUnsupported) {
+    const ext = filename.split('.').pop().toLowerCase();
+    const hints = {
+      'm3u8': 'HLS 流媒体，浏览器不原生支持。请复制链接后在 VLC / PotPlayer 中打开',
+      'm4s': 'MPEG-DASH 流媒体片段，浏览器不原生支持',
+      'torrent': 'BT 种子文件，需要下载工具（如 qBittorrent）处理',
+    };
+    const hint = hints[ext] || `浏览器可能不支持直接打开 .${ext} 格式`;
+    const useCopy = confirm(`${hint}\n\n■ 确定：复制链接\n■ 取消：仍然尝试打开`);
+    if (useCopy) {
+      copyUrl(url);
+      return;
+    }
+  }
+  openInNewTab(url);
+}
+
+// 用 <a> 打开新标签页（完全绕过弹窗拦截器）
+function openInNewTab(url) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+// 回车触发
+document.getElementById('reUrl').addEventListener('keydown', e => {
+  if (e.key === 'Enter') startExtract();
+});
+</script>
+</body>
+</html>

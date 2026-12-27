@@ -1,0 +1,31 @@
+# ── Python ────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+wheelhouse/
+
+# ── 运行时数据（首次启动自动重建，勿入库）──────────────
+hub-site/.env
+hub-site/data.db
+hub-site/pushed_resources.json
+hub-site/uploads/
+hub-site/downloads/
+hub-site/exchange/
+hub-site/rdm_downloads/
+hub-site/chunks/
+hub-site/logs/
+hub-site/tomato-data/
+
+# ── 二进制程序（番茄下载器，体积大且非源码）────────────
+hub-site/tomato-bin/tomato-novel
+tomato/tomato-novel
+
+# ── 系统 / 编辑器 ────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.log
+*.pid
+.idea/
+.vscode/

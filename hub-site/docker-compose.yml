@@ -1,0 +1,23 @@
+# Hub 文件交换 — docker compose 一键部署（在 hub-site/ 目录下执行）
+#   docker compose up -d --build
+#   访问 http://服务器IP:8080/
+services:
+  hub-site:
+    build: .
+    image: hub-site:latest
+    container_name: hub-site
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      - HUB_DATA_DIR=/data
+      - HUB_TOMATO_DATA=/data/tomato
+      - TZ=Asia/Shanghai
+      # - TURN_SECRET=
+      # - TURN_SERVER_URL=
+      # - DSH_ACCESS_KEY=
+      # - HUB_CRAWLER_PROXIES=
+    volumes:
+      - hub-data:/data
+volumes:
+  hub-data:

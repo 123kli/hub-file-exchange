@@ -1,0 +1,3653 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>小说下载器 - Hub文件交换</title>
+<link rel="stylesheet" href="/css/style.css?v=4.0">
+<style>
+/* ========== 本地变量 ========== */
+:root{--rule:rgba(255,255,255,.08)}
+
+/* ========== 基础 ========== */
+.novel-page{display:flex;flex-direction:column;min-height:100vh;background:var(--bg)}
+.novel-header{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--rule);flex-shrink:0;position:sticky;top:0;z-index:10}
+.novel-header h2{font-size:1rem;font-weight:600;flex:1;color:var(--text);margin:0}
+.novel-back-btn{background:rgba(255,255,255,.06);border:1px solid var(--rule);color:var(--text-secondary);border-radius:var(--radius);padding:6px 14px;font-size:.78rem;cursor:pointer;transition:all .2s;font-family:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
+.novel-back-btn:hover{background:rgba(255,255,255,.12);color:var(--text)}
+.novel-body{padding:20px 24px;flex:1;overflow-y:auto;max-width:1200px;width:100%;margin:0 auto;box-sizing:border-box}
+
+/* ========== 搜素/输入 ========== */
+.input-clear-wrap{display:block;flex:1;position:relative}
+.input-clear-wrap input{width:100%;box-sizing:border-box;padding:11px 36px 11px 14px;background:rgba(255,255,255,.06);border:1px solid var(--rule);border-radius:var(--radius);color:var(--text);font-size:.85rem;outline:0;font-family:inherit;transition:border-color .2s}
+.input-clear-wrap input:focus{border-color:var(--accent)}
+.input-clear-wrap input::placeholder{color:var(--muted)}
+.input-clear-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:24px;height:24px;border:none;background:0 0;color:var(--muted);font-size:.9rem;cursor:pointer;display:none;align-items:center;justify-content:center;border-radius:50%;padding:0;line-height:1}
+.input-clear-btn:hover{color:var(--text)}
+.input-clear-wrap input:not(:placeholder-shown)~.input-clear-btn{display:flex}
+.search-row{display:flex;gap:8px;align-items:center}
+.search-row>button,.quick-row>button{padding:11px 20px;background:var(--accent);color:#000;border:none;border-radius:var(--radius);font-size:.85rem;cursor:pointer;font-family:inherit;font-weight:600;white-space:nowrap;transition:opacity .2s}
+.search-row>button:hover,.quick-row>button:hover{opacity:.85}
+.quick-btn{background:var(--accent2)!important;color:#fff!important}
+.novel-hint{font-size:.74rem;color:var(--muted);margin-top:8px}
+.quick-row{display:flex;gap:8px;align-items:center;margin-top:8px}
+.novel-divider{margin:16px 0;border:none;border-top:1px solid var(--rule)}
+
+/* ========== 高级选项 ========== */
+.novel-advanced-toggle{cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:var(--card);border:1px solid var(--rule);border-radius:var(--radius);margin-top:12px;font-size:.78rem;color:var(--text-secondary);transition:all .2s;user-select:none}
+.novel-advanced-toggle:hover{background:rgba(255,255,255,.08);color:var(--text)}
+.novel-advanced-toggle .toggle-arrow{font-size:.65rem;transition:transform .3s;display:inline-block}
+.novel-advanced-toggle.open .toggle-arrow{transform:rotate(180deg)}
+.novel-advanced-panel{overflow:hidden;transition:max-height .35s ease,opacity .35s ease;max-height:0;opacity:0;border:1px solid transparent;border-radius:var(--radius);margin-top:4px;padding:0}
+.novel-advanced-panel.visible{max-height:160px;opacity:1;border-color:var(--rule);background:var(--card)}
+.advanced-row{display:flex;align-items:center;gap:10px;padding:10px 14px;flex-wrap:wrap}
+.advanced-row+.advanced-row{border-top:1px solid var(--rule)}
+.switch-label{display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px;font-size:.78rem;color:var(--text)}
+.toggle-switch{position:relative;display:inline-block;width:44px;height:24px;flex-shrink:0}
+.toggle-switch input{opacity:0;width:0;height:0;position:absolute}
+.toggle-slider{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:rgba(255,255,255,.15);transition:.3s;border-radius:24px;border:1px solid var(--rule)}
+.toggle-slider:before{position:absolute;content:"";height:18px;width:18px;left:2px;bottom:2px;background:#fff;transition:.3s;border-radius:50%}
+.toggle-switch input:checked+.toggle-slider{background:var(--accent);border-color:var(--accent)}
+.toggle-switch input:checked+.toggle-slider:before{transform:translateX(20px)}
+.proxy-addr-row{gap:8px}
+.proxy-addr-wrap{flex:1;min-width:140px}
+.proxy-addr-wrap input{padding:8px 32px 8px 10px;font-size:.75rem}
+.proxy-source-dropdown select{width:auto;max-width:170px;padding:7px 22px 7px 8px;font-size:.75rem;background:var(--card);color:var(--text);border:1px solid var(--rule);border-radius:var(--radius);outline:0;cursor:pointer;font-family:inherit;appearance:none;-webkit-appearance:none}
+.proxy-source-dropdown select option{background:var(--card);color:var(--text)}
+
+/* ========== 搜索结果列表 ========== */
+#novelResultsArea{margin-top:16px}
+.novel-results-title{font-size:.82rem;color:var(--text-secondary);margin-bottom:10px}
+.novel-result-item{display:flex;gap:12px;padding:12px;background:var(--card);border:1px solid var(--rule);border-radius:var(--radius);margin-bottom:8px;cursor:pointer;transition:all .2s;align-items:center}
+.novel-result-item:hover{background:var(--card-hover);border-color:var(--accent)}
+.novel-result-cover{width:48px;height:64px;border-radius:4px;overflow:visible;flex-shrink:0;background:#111;position:relative;z-index:1;transition:transform .25s ease,box-shadow .25s ease}
+.novel-result-cover:hover{transform:scale(1.8);box-shadow:0 8px 30px rgba(0,0,0,.7);z-index:20}
+.novel-result-cover img{width:100%;height:100%;object-fit:contain;display:block}
+.novel-result-info{flex:1;min-width:0}
+.novel-result-name{font-size:.88rem;font-weight:600;color:var(--text);margin-bottom:2px;word-break:break-word}
+.novel-result-meta{font-size:.72rem;color:var(--text-secondary)}
+.novel-result-meta span+span{margin-left:10px}
+/* ★ 简介完整展示：**不限行、不省略、不滚动**（用户明确要求"不要省略信息"）
+   历史坑：早期写了 max-height:5.2em + overflow-y:auto，实际只显示 3~4 行、
+   其余需在卡片内滚动 → 用户看到的仍是"被省略的简介"。
+   现改为完全自然铺开（配合 JS 侧不再 slice 截断），卡片高度自适应。 */
+.novel-result-desc{font-size:.7rem;color:var(--muted);margin-top:3px;word-break:break-word;white-space:pre-wrap;line-height:1.6;overflow:visible;max-height:none}
+/* 电脑端放大结果项 */
+@media(min-width:640px){
+  .novel-result-item{padding:14px 16px;gap:16px}
+  .novel-result-cover{width:64px;height:85px;border-radius:6px}
+  .novel-result-name{font-size:.95rem}
+  .novel-result-meta{font-size:.76rem}
+  .novel-result-desc{display:block}
+}
+.book-id-tag{display:inline-flex;align-items:center;gap:4px;font-size:.68rem;color:var(--muted);margin-top:2px;background:rgba(255,255,255,.04);padding:2px 6px;border-radius:4px;max-width:fit-content}
+.book-id-tag .bid-copy{cursor:pointer;border:none;background:0 0;color:var(--muted);font-size:.7rem;padding:0 2px;border-radius:2px;transition:all .15s;line-height:1}
+.book-id-tag .bid-copy:hover{color:var(--accent);background:rgba(255,255,255,.08)}
+
+/* 加载动画 */
+.novel-loading-spinner{display:flex;align-items:center;justify-content:center;padding:40px;color:var(--muted);font-size:.82rem;gap:8px}
+.spinner-dot{width:6px;height:6px;background:var(--accent);border-radius:50%;animation:spinnerBounce 1.2s infinite ease-in-out}
+.spinner-dot:nth-child(2){animation-delay:.2s}
+.spinner-dot:nth-child(3){animation-delay:.4s}
+@keyframes spinnerBounce{0%,80%,100%{transform:scale(0)}40%{transform:scale(1)}}
+
+/* 提示信息 */
+.novel-warning-box{background:rgba(255,193,7,.12);border:1px solid rgba(255,193,7,.45);border-radius:var(--radius);padding:10px 14px;margin-top:10px;font-size:.74rem;color:#ffc107;line-height:1.5;display:none}
+.novel-info-msg{text-align:center;padding:30px;color:var(--muted);font-size:.82rem}
+
+/* ========== 详情弹窗 (Modal) ========== */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;animation:fadeIn .2s ease}
+.modal-overlay.hidden{display:none}
+.modal-card{background:var(--card);border:1px solid var(--rule);border-radius:var(--radius);width:100%;max-width:720px;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.5);animation:modalSlideUp .25s ease}
+@keyframes modalSlideUp{from{transform:translateY(30px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal-header{display:flex;align-items:center;padding:16px 20px;border-bottom:1px solid var(--rule);flex-shrink:0}
+.modal-header h3{flex:1;font-size:1rem;font-weight:600;color:var(--text);margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.modal-close-btn{width:32px;height:32px;border:1px solid var(--rule);background:rgba(255,255,255,.06);color:var(--text-secondary);border-radius:50%;font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0}
+.modal-close-btn:hover{background:rgba(255,255,255,.12);color:var(--text)}
+.modal-body{flex:1;overflow-y:auto;padding:20px}
+.modal-body::-webkit-scrollbar{width:4px}
+.modal-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:2px}
+
+/* 详情-封面与信息 */
+.detail-header{display:flex;gap:16px;align-items:flex-start}
+.detail-cover-wrap{position:relative;flex-shrink:0}
+.detail-cover{width:100px;height:133px;border-radius:6px;overflow:hidden;background:#111;border:1px solid var(--rule);transition:transform .25s ease,box-shadow .25s ease;cursor:zoom-in}
+.detail-cover img{width:100%;height:100%;object-fit:contain}
+.detail-cover:hover{transform:scale(1.5);box-shadow:0 8px 30px rgba(0,0,0,.6);z-index:5;position:relative}
+.detail-info{flex:1;min-width:0}
+.detail-info h3{font-size:1.1rem;font-weight:600;color:var(--text);margin:0 0 6px}
+.detail-info .meta{font-size:.78rem;color:var(--text-secondary);margin-bottom:8px;line-height:1.6}
+.detail-info .meta span{margin-right:12px}
+.detail-desc{font-size:.78rem;color:var(--text-secondary);line-height:1.7;padding:10px 12px;background:rgba(255,255,255,.03);border-radius:var(--radius);border-left:3px solid var(--accent);margin-bottom:16px;white-space:pre-wrap;word-break:break-word}
+
+/* 下载区域 */
+.dl-options{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+.dl-options input{width:64px;padding:8px 10px;background:rgba(255,255,255,.06);border:1px solid var(--rule);border-radius:var(--radius);color:var(--text);font-size:.8rem;font-family:inherit;text-align:center}
+/* 电脑端放大下载输入框 */
+@media(min-width:640px){
+  .dl-options input{width:90px;padding:10px 14px;font-size:.9rem}
+}
+.btn-dl{padding:8px 20px;font-size:.82rem;background:var(--accent);color:#000;border:none;border-radius:var(--radius);cursor:pointer;font-family:inherit;font-weight:600;white-space:nowrap;transition:opacity .2s}
+.btn-dl:hover{opacity:.85}
+.btn-dl:disabled{opacity:.5;cursor:not-allowed}
+
+/* 下载进度 */
+.novel-prog-bar{width:100%;height:8px;background:rgba(255,255,255,.1);border-radius:4px;overflow:hidden;position:relative;margin-bottom:8px;margin-top:12px}
+.novel-prog-fill{height:100%;background:var(--accent);transition:width .3s ease;border-radius:4px}
+.novel-prog-text{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:.7rem;color:#fff;font-weight:600}
+.novel-prog-msg{font-size:.78rem;color:var(--text-secondary);text-align:center;margin-bottom:6px}
+.novel-prog-stats{font-size:.72rem;color:var(--text-secondary);display:flex;gap:12px;justify-content:center;margin-bottom:8px}
+.novel-dl-complete{margin-top:10px;text-align:center}
+.novel-dl-complete .dl-tip{font-size:.82rem;color:var(--green);margin-bottom:10px;font-weight:600;transition:opacity .6s ease}
+.novel-dl-complete .btn-file{display:inline-block;padding:12px 32px;background:linear-gradient(135deg,var(--accent2),var(--accent));color:#fff;border-radius:var(--radius);text-decoration:none;font-size:.85rem;font-weight:600;box-shadow:0 4px 20px rgba(124,77,255,.35);transition:all .2s}
+.novel-dl-complete .btn-file:hover{transform:translateY(-1px);box-shadow:0 6px 26px rgba(0,229,255,.45);filter:brightness(1.05)}
+
+/* 章节列表 */
+.section-title{font-size:.85rem;font-weight:600;color:var(--text);margin:16px 0 10px;display:flex;align-items:center;gap:6px}
+.chapter-list{max-height:320px;overflow-y:auto;border:1px solid var(--rule);border-radius:var(--radius);margin-bottom:12px}
+.chapter-list::-webkit-scrollbar{width:4px}
+.chapter-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:2px}
+.chapter-item{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid rgba(255,255,255,.04);transition:background .15s}
+.chapter-item:last-child{border-bottom:none}
+.chapter-item:hover{background:rgba(255,255,255,.03)}
+.chapter-idx{font-size:.7rem;color:var(--muted);min-width:28px;text-align:right;flex-shrink:0}
+.chapter-name{font-size:.78rem;color:var(--text);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chapter-preview-btn{padding:3px 10px;font-size:.7rem;background:rgba(0,229,255,.12);color:var(--accent);border:1px solid rgba(0,229,255,.25);border-radius:var(--radius);cursor:pointer;font-family:inherit;white-space:nowrap;transition:all .2s;flex-shrink:0}
+.chapter-preview-btn:hover{background:rgba(0,229,255,.22);border-color:var(--accent)}
+
+/* ========== 章节预览页 (全屏覆盖) ========== */
+.preview-overlay{position:fixed;inset:0;z-index:1100;background:var(--bg);display:flex;flex-direction:column;animation:fadeIn .15s ease}
+.preview-overlay.hidden{display:none}
+
+/* 预览顶栏 */
+.preview-topbar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--rule);flex-shrink:0;z-index:5}
+.preview-topbar .chapter-title-label{flex:1;font-size:.85rem;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.preview-btn{width:34px;height:34px;border:1px solid var(--rule);background:rgba(255,255,255,.06);color:var(--text-secondary);border-radius:var(--radius);font-size:.9rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0}
+.preview-btn.fullscreen-btn{display:none}
+@media(min-width:640px){.preview-btn.fullscreen-btn{display:flex}}
+.preview-btn.close-btn:hover{background:rgba(255,82,82,.2);border-color:var(--red);color:var(--red)}
+
+/* ★ 阅读设置按钮：与顶栏其他按钮同款，字体小一号以容纳 "Aa" */
+.preview-btn.settings-btn{font-size:.82rem;font-weight:700;letter-spacing:.5px}
+.preview-btn.settings-btn.active,.preview-btn.settings-btn:hover{background:rgba(0,229,255,.16);border-color:var(--accent);color:var(--accent)}
+
+/* ★ 阅读设置小弹窗（锚定在设置按钮下方，风格与站点弹窗一致） */
+.preview-settings-pop{position:absolute;top:52px;right:62px;z-index:20;
+  width:238px;padding:14px 16px;background:var(--card);
+  border:1px solid var(--rule);border-radius:var(--radius);
+  box-shadow:0 12px 32px rgba(0,0,0,.5);animation:fadeIn .15s ease}
+.preview-settings-pop.hidden{display:none}
+.pvs-title{font-size:.78rem;font-weight:600;color:var(--text);margin-bottom:12px}
+.pvs-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+.pvs-label{font-size:.74rem;color:var(--text-secondary)}
+.pvs-value{font-size:.74rem;color:var(--accent);font-variant-numeric:tabular-nums}
+.pvs-slider-row{display:flex;align-items:center;gap:9px;margin-bottom:12px}
+.pvs-step{width:26px;height:26px;flex-shrink:0;border:1px solid var(--rule);
+  background:rgba(255,255,255,.06);color:var(--text);border-radius:var(--radius);
+  font-size:.85rem;line-height:1;cursor:pointer;font-family:inherit;
+  display:flex;align-items:center;justify-content:center;transition:all .2s;padding:0}
+.pvs-step:hover{background:rgba(0,229,255,.16);border-color:var(--accent);color:var(--accent)}
+.pvs-step:disabled{opacity:.35;cursor:not-allowed;filter:none}
+.pvs-range{flex:1;min-width:0;height:4px;-webkit-appearance:none;appearance:none;
+  background:rgba(255,255,255,.14);border-radius:2px;outline:none;cursor:pointer}
+.pvs-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
+  width:14px;height:14px;border-radius:50%;background:var(--accent);
+  border:none;cursor:pointer;box-shadow:0 0 8px rgba(0,229,255,.5)}
+.pvs-range::-moz-range-thumb{width:14px;height:14px;border-radius:50%;
+  background:var(--accent);border:none;cursor:pointer;box-shadow:0 0 8px rgba(0,229,255,.5)}
+.pvs-reset{width:100%;padding:7px 0;font-size:.73rem;font-family:inherit;
+  background:rgba(255,255,255,.06);color:var(--text-secondary);
+  border:1px solid var(--rule);border-radius:var(--radius);cursor:pointer;transition:all .2s}
+.pvs-reset:hover{background:rgba(255,255,255,.12);color:var(--text)}
+
+/* 预览主体（左侧TOC + 右侧内容） */
+.preview-main{display:flex;flex:1;overflow:hidden}
+
+/* 左侧TOC目录 */
+.preview-toc{width:240px;flex-shrink:0;border-right:1px solid var(--rule);background:var(--card);display:flex;flex-direction:column;overflow:hidden;transition:width .25s ease,min-width .25s ease}
+.preview-toc.collapsed{width:0;min-width:0;border-right:none}
+.preview-toc-header{padding:12px 14px;font-size:.78rem;font-weight:600;color:var(--text);border-bottom:1px solid var(--rule);flex-shrink:0}
+.preview-toc-list{flex:1;overflow-y:auto;padding:4px 0}
+.preview-toc-list::-webkit-scrollbar{width:4px}
+.preview-toc-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:2px}
+.preview-toc-item{padding:7px 14px;font-size:.75rem;color:var(--text-secondary);cursor:pointer;transition:all .15s;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-left:2px solid transparent}
+.preview-toc-item:hover{color:var(--text);background:rgba(255,255,255,.03)}
+.preview-toc-item.active{color:var(--accent);background:rgba(0,229,255,.06);border-left-color:var(--accent);font-weight:500}
+
+/* 右侧内容
+   ★ 分页阅读：overflow:hidden 移除滚动条；padding 集中在此，
+     由 JS 按「内容宽 = clientWidth」（已含 padding 扣除）计算栏宽，绝不手工猜数。 */
+.preview-content{flex:1;overflow:hidden;padding:24px 32px;background:var(--bg);position:relative;min-width:0}
+
+/* ★ 多栏分页容器（就是正文本身）：
+     · height:100%                                   → 栏高 = 一屏高 → "一栏恰好一页"
+     · column-width / column-gap 由 JS 按实测宽度设置
+       （CSS 里写 100% 会因 padding 扣除而算错，故统一交给 JS 精确设置）
+   多栏布局由渲染引擎保证「一行文字绝不跨栏」→ 天然不会半行截断/跨页重复，
+   字号变化后栏数自动重算，无需手动算行高。
+   ★ 不设 transition：翻页为无动画瞬时切换（用户要求移除平滑滚动）。 */
+#previewContent > .chapter-body{font-size:.9rem;line-height:2;color:var(--text);
+  height:100%;max-width:none;margin:0;
+  box-sizing:border-box;
+  will-change:transform}
+#previewContent .chapter-body p{margin-bottom:1em;text-indent:2em}
+#previewContent .chapter-body .chapter-content-title{font-size:1.15rem;font-weight:700;color:var(--text);text-align:center;margin:0 0 24px;text-indent:0;line-height:1.4}
+#previewContent .chapter-body .chapter-img-note{text-align:center;color:var(--text-dim,#888);background:var(--bg-soft,rgba(128,128,128,.08));border-radius:8px;padding:28px 16px;text-indent:0;margin:16px 0}
+/* ═══ 章节图片（原文位置插入 + 比例占位）═══ */
+#previewContent .chapter-body .chapter-figure{
+  margin:14px 0;text-indent:0;
+  /* ★ 居中排版：图片独立成块，与前后段落形成自然间隔 */
+  display:flex;flex-direction:column;align-items:center;
+  /* ★ 避免图片被分栏切断：尽量整块放在同一栏内 */
+  break-inside:avoid;page-break-inside:avoid;
+  /* ★★ 图注已并入本块（见 JS _makeFigure）→ 这里把「图 + 图注」整体
+     视为不可分割，分页时整块跳到下一栏，杜绝"图注与图分居两页"。
+     注：CSS 多栏下 `break-inside:avoid` 对 flex 容器的支持已足够
+     （Chromium/Firefox 均按"原子块"处理），无需额外 hack。 */
+  -webkit-column-break-inside:avoid;
+  break-inside:avoid-column;page-break-inside:avoid}
+/* ═══ 图片图注（从正文段落搬入 figure 内部）═══ */
+#previewContent .chapter-body .chapter-figure .chapter-img-caption{
+  text-indent:0;text-align:center;font-size:.82em;color:var(--text-dim,#8a8f98);
+  margin:8px 0 0;line-height:1.7;word-break:break-word;max-width:100%}
+#previewContent .chapter-body .chapter-figure .chapter-img-desc{
+  text-indent:0;text-align:center;font-size:.82em;color:var(--text-dim,#8a8f98);
+  margin:2px 0 0;line-height:1.7;word-break:break-word;max-width:100%;opacity:.92}
+#previewContent .chapter-body .chapter-img{
+  /* ★★ 缩放规则（两个硬要求：① 不占满整页 ② 比例正确）★★
+     ★ 为什么不用 `width:100% + max-height`：
+       CSS 规范中 aspect-ratio 只是"偏好值"，当 max-height 命中硬约束时会
+       **直接破坏宽高比**（实测所有图被压成同一尺寸，比例全丢）。
+     ★ 正确做法：由 JS（_applyBoxToImg）按"原始比例 + 宽/高上限"预计算出
+       实际显示宽高，以内联 width/max-width/max-height 下发；
+       CSS 这里的规则只负责兜底（JS 未介入时的默认表现）。
+       → 浏览器只需在给定框内等比缩放，比例绝不变形、小图不放大。 */
+  width:auto;height:auto;
+  max-width:var(--ch-img-w,520px);
+  max-height:var(--ch-img-h,300px);
+  display:block;border-radius:6px;object-fit:contain;
+  /* ★ 水平居中（分栏下 flex 居中会失效，用 margin auto 更可靠） */
+  margin-left:auto;margin-right:auto;
+  /* ★ 占位底色：图片未加载时先撑住空间，避免"先塌陷后撑开"造成跳动 */
+  background:linear-gradient(110deg,rgba(128,128,128,.10) 30%,rgba(128,128,128,.18) 50%,rgba(128,128,128,.10) 70%);
+  background-size:200% 100%;animation:chImgPulse 1.4s ease-in-out infinite;
+  box-shadow:0 1px 6px rgba(0,0,0,.10);transition:opacity .25s ease}
+#previewContent .chapter-body .chapter-img.loaded{animation:none;background:transparent}
+#previewContent .chapter-body .chapter-img.failed{
+  animation:none;background:rgba(128,128,128,.10);min-height:90px;
+  display:flex;align-items:center;justify-content:center}
+@keyframes chImgPulse{0%{background-position:200% 0}100%{background-position:-200% 0}}
+/* 图片加载失败的提示（叠在占位框内） */
+#previewContent .chapter-body .chapter-img-fail{
+  text-indent:0;text-align:center;color:var(--text-dim,#888);font-size:.78rem;
+  padding:26px 12px;background:var(--bg-soft,rgba(128,128,128,.08));border-radius:6px;margin:18px 0}
+#previewContent .chapter-loading{display:flex;align-items:center;justify-content:center;padding:60px 20px;color:var(--muted);font-size:.85rem;gap:8px}
+
+/* 底栏-上下章导航 */
+.preview-bottombar{display:flex;align-items:center;justify-content:center;gap:16px;padding:12px 14px;background:var(--card);border-top:1px solid var(--rule);flex-shrink:0}
+.preview-nav-btn{padding:8px 20px;font-size:.8rem;background:rgba(255,255,255,.06);border:1px solid var(--rule);color:var(--text);border-radius:var(--radius);cursor:pointer;font-family:inherit;transition:all .2s;display:flex;align-items:center;gap:6px}
+.preview-nav-btn:hover{background:rgba(255,255,255,.12)}
+.preview-nav-btn:disabled{opacity:.35;cursor:not-allowed}
+.preview-nav-indicator{font-size:.75rem;color:var(--text-secondary)}
+
+/* 响应式：小屏TOC折叠 */
+@media(max-width:640px){
+  .preview-toc{display:none}
+  .preview-toc.mobile-show{display:flex;position:absolute;left:0;top:0;bottom:0;z-index:10;width:220px;box-shadow:2px 0 20px rgba(0,0,0,.4)}
+  /* ★ 移动端：屏幕窄 → 栏内留白减小，让一页能放更多字 */
+  .preview-content{padding:16px 20px}
+  #previewContent > .chapter-body{font-size:.85rem}
+  /* ★ 移动端顶栏更窄：设置弹窗改为贴着右侧、宽度自适应，避免溢出屏幕 */
+  .preview-settings-pop{right:54px;width:min(238px,calc(100vw - 76px))}
+  .modal-overlay{padding:10px}
+  .modal-card{max-height:92vh}
+  .detail-header{flex-direction:column;align-items:center;text-align:center}
+  .detail-cover{width:80px;height:106px}
+}
+
+/* ========== 下载库弹窗 ========== */
+.library-modal{max-width:860px}
+.library-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.library-count{font-size:.75rem;color:var(--muted)}
+.library-table{width:100%;border-collapse:collapse;font-size:.78rem}
+.library-table thead th{color:var(--muted);font-weight:500;text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);white-space:nowrap}
+.library-table thead th:last-child{text-align:right}
+.library-table tbody td{padding:10px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle}
+.library-table tbody tr{transition:background .15s}
+.library-table tbody tr:hover{background:rgba(255,255,255,.03)}
+.library-table tbody tr:last-child td{border-bottom:none}
+/* ★ 批量选择：行首复选框列 + 选中高亮 */
+.lib-check-col{width:34px;text-align:center;padding-right:0!important}
+.lib-check-col input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--accent);vertical-align:middle}
+.library-table tbody tr.lib-row-selected{background:rgba(0,229,255,.06)}
+.library-table tbody tr.lib-row-selected:hover{background:rgba(0,229,255,.1)}
+.lib-btn-danger{background:rgba(255,71,87,.14);color:#ff8b95;border:1px solid rgba(255,71,87,.4)}
+.lib-btn-danger:hover{background:rgba(255,71,87,.24);border-color:#ff4757}
+.lib-sel-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.library-name{font-weight:600;color:var(--text)}
+.library-id{color:var(--muted);font-size:.7rem;word-break:break-all}
+.library-ch{color:var(--text-secondary);font-size:.72rem;white-space:nowrap}
+/* ★ 最新目录加载中的转圈动画（章节列） */
+.lib-ch-loading{display:inline-block;vertical-align:middle;margin-left:4px;line-height:1}
+.lib-spin{display:inline-block;width:10px;height:10px;border:2px solid rgba(0,229,255,.2);border-top-color:var(--accent);border-radius:50%;animation:lib-spin .7s linear infinite;vertical-align:middle}
+@keyframes lib-spin{to{transform:rotate(360deg)}}
+.lib-update-tag{display:inline-block;margin-left:6px;padding:1px 7px;font-size:.65rem;border-radius:4px;background:rgba(255,145,0,.15);color:var(--orange);border:1px solid rgba(255,145,0,.4);vertical-align:middle;white-space:nowrap;line-height:1.5}
+.library-muted{color:var(--muted);font-size:.72rem;white-space:nowrap}
+.library-actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.lib-btn{padding:5px 12px;font-size:.72rem;border-radius:var(--radius);cursor:pointer;font-family:inherit;transition:all .2s;display:inline-flex;align-items:center;gap:4px;border:none;white-space:nowrap;text-decoration:none;line-height:1.6}
+.lib-btn:hover{opacity:.85;filter:brightness(1.1)}
+.lib-btn-dl{background:var(--accent);color:#000;font-weight:600}
+.lib-btn-up{background:rgba(0,229,255,.12);color:var(--accent);border:1px solid rgba(0,229,255,.25)}
+.lib-btn-up:hover{background:rgba(0,229,255,.22);border-color:var(--accent)}
+.lib-btn-pv{background:rgba(124,77,255,.14);color:#b9a0ff;border:1px solid rgba(124,77,255,.38)}
+.lib-btn-pv:hover{background:rgba(124,77,255,.26);border-color:var(--accent2);color:#d4c4ff}
+.lib-btn-del{background:rgba(255,82,82,.12);color:var(--red);border:1px solid rgba(255,82,82,.3)}
+.lib-btn-del:hover{background:rgba(255,82,82,.22);border-color:var(--red)}
+.lib-btn-upall{background:var(--accent2);color:#fff;font-weight:600}
+.lib-btn:disabled{opacity:.5;cursor:not-allowed;filter:none}
+
+/* 下载库行内更新进度 */
+/* ★ 用 `.library-table tr.lib-up-row` 提高特异性：避免被 `.library-table tbody tr{...}`
+   等更高特异性规则覆盖导致"未操作也显示空进度框"。 */
+.library-table tr.lib-up-row{display:none}
+.library-table tr.lib-up-row.show{display:table-row}
+.lib-up-box{padding:8px 10px}
+.lib-up-bar{width:100%;height:6px;background:rgba(255,255,255,.1);border-radius:4px;overflow:hidden;position:relative;margin-bottom:6px}
+.lib-up-fill{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .4s ease;border-radius:4px}
+.lib-up-text{font-size:.72rem;color:var(--text-secondary);line-height:1.6}
+.lib-up-text .up-status-ok{color:var(--green)}
+.lib-up-text .up-status-err{color:var(--red)}
+.lib-up-text .up-status-run{color:var(--accent)}
+
+/* 手机端：表格卡片化 */
+@media(max-width:640px){
+  .library-modal{max-width:100%}
+  .library-table thead{display:none}
+  .library-table,.library-table tbody,.library-table tr,.library-table td{display:block;width:100%}
+  .library-table tr{background:var(--card);border:1px solid var(--rule);border-radius:var(--radius);margin-bottom:10px;padding:10px 12px}
+  .library-table tbody tr:hover{background:var(--card-hover);border-color:var(--accent)}
+  .library-table tbody td{border-bottom:none;padding:3px 0}
+  .library-table tbody td::before{content:attr(data-label);display:inline-block;width:56px;color:var(--muted);font-size:.7rem;flex-shrink:0}
+  .library-table tbody td.library-name-cell::before{display:none}
+  .library-name{font-size:.85rem}
+  .library-table tbody td.library-actions-cell{padding-top:8px;margin-top:6px;border-top:1px solid rgba(255,255,255,.06)}
+  .library-table tbody td.library-actions-cell::before{display:none}
+  .library-actions{justify-content:flex-end}
+  /* ★ 必须用 .library-table tr.lib-up-row 提高特异性：上方 `.library-table tr{display:block}`
+     特异性为 (0,1,1)，会覆盖单纯 `.lib-up-row`(0,1,0) 的 display:none，
+     导致移动端"未操作也渲染出一堆空进度框"。此处统一用高特异性 + !important 兜底。 */
+  .library-table tr.lib-up-row{display:none !important}
+  .library-table tr.lib-up-row.show{display:block !important;background:rgba(255,255,255,.03);border:1px dashed var(--rule);border-radius:var(--radius);margin:-4px 0 10px;padding:8px 12px}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════ 主页面 ═══════ -->
+<div class="novel-page">
+  <div class="novel-header">
+    <a class="novel-back-btn" href="/tools.html">← 返回</a>
+    <h2>小说下载器</h2>
+    <button class="novel-back-btn" id="novelLibraryBtn" style="background:linear-gradient(135deg,var(--accent2),var(--accent));color:var(--bg);border:none;font-weight:700">下载库</button>
+  </div>
+  <div class="novel-body">
+    <!-- 搜索行 -->
+    <div class="search-row">
+      <div class="input-clear-wrap">
+        <input id="novelSearchInput" placeholder="搜索小说（如：庆余年）" autocomplete="off">
+        <button class="input-clear-btn" id="novelSearchClear" type="button">✕</button>
+      </div>
+      <button id="novelSearchBtn">搜索</button>
+    </div>
+    <div class="novel-hint">或直接输入小说ID / URL</div>
+    <!-- 直接查看行 -->
+    <div class="quick-row">
+      <div class="input-clear-wrap">
+        <input id="novelBookIdInput" placeholder="输入小说ID或页面链接..." autocomplete="off">
+        <button class="input-clear-btn" id="novelIdClear" type="button">✕</button>
+      </div>
+      <button class="quick-btn" id="novelLoadBtn">查看</button>
+    </div>
+    <hr class="novel-divider">
+    <!-- 高级选项 -->
+    <div class="novel-advanced-toggle" id="advancedToggle">
+      <span>&#9881; 高级选项</span>
+      <span class="toggle-arrow">&#9660;</span>
+    </div>
+    <div class="novel-advanced-panel" id="advancedPanel">
+      <div class="advanced-row">
+        <label class="switch-label">
+          <span>启用代理下载</span>
+          <label class="toggle-switch">
+            <input type="checkbox" id="proxyToggle" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </label>
+      </div>
+      <div class="advanced-row proxy-addr-row">
+        <div class="input-clear-wrap proxy-addr-wrap">
+          <input id="proxyAddrInput" type="text" placeholder="代理地址" autocomplete="off" value="">
+          <button class="input-clear-btn" id="proxyAddrClear" type="button">✕</button>
+        </div>
+        <div class="proxy-source-dropdown">
+          <select id="proxySourceSelect">
+            <option value="">手动输入</option>
+            <option value="local" selected>本地代理 (Rust v2.4.13)</option>
+            <option value="http://101.35.133.34:5000">101.35.133.34:5000</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- 搜索结果区域（保持原有：结果列表在此显示） -->
+    <div id="novelResultsArea"></div>
+  </div>
+</div>
+
+<!-- ═══════ 详情弹窗 (Modal) ═══════ -->
+<div class="modal-overlay hidden" id="detailModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 id="detailModalTitle">小说详情</h3>
+      <button class="modal-close-btn" id="detailModalClose">✕</button>
+    </div>
+    <div class="modal-body" id="detailModalBody">
+      <!-- 动态填充 -->
+    </div>
+  </div>
+</div>
+
+<!-- ═══════ 章节预览页 (全屏覆盖) ═══════ -->
+<div class="preview-overlay hidden" id="previewOverlay">
+  <!-- 顶栏 -->
+  <div class="preview-topbar">
+    <button class="preview-btn toggle-toc-btn" id="previewTocToggle" title="目录">☰</button>
+    <span class="chapter-title-label" id="previewChapterTitle">章节预览</span>
+    <!-- ★ 阅读设置（字号）：位于全屏按钮左侧 -->
+    <button class="preview-btn settings-btn" id="previewSettingsBtn" title="阅读设置" aria-haspopup="true" aria-expanded="false">Aa</button>
+    <button class="preview-btn fullscreen-btn" id="previewFullscreenBtn" title="全屏">⛶</button>
+    <button class="preview-btn close-btn" id="previewCloseBtn" title="关闭">✕</button>
+  </div>
+  <!-- ★ 阅读设置小弹窗（锚定在设置按钮下方） -->
+  <div class="preview-settings-pop hidden" id="previewSettingsPop" role="dialog" aria-label="阅读设置">
+    <div class="pvs-title">阅读设置</div>
+    <div class="pvs-row">
+      <span class="pvs-label">字号</span>
+      <output class="pvs-value" id="previewFontLabel">14.4 px</output>
+    </div>
+    <div class="pvs-slider-row">
+      <button class="pvs-step" id="previewFontMinus" type="button" title="减小字号" aria-label="减小字号">−</button>
+      <input class="pvs-range" id="previewFontRange" type="range"
+             min="12" max="26" step="0.4" value="14.4" aria-label="字号">
+      <button class="pvs-step" id="previewFontPlus" type="button" title="增大字号" aria-label="增大字号">+</button>
+    </div>
+    <button class="pvs-reset" id="previewFontReset" type="button">恢复默认</button>
+  </div>
+  <!-- 主体 -->
+  <div class="preview-main">
+    <!-- 左侧TOC目录 -->
+    <div class="preview-toc" id="previewToc">
+      <div class="preview-toc-header">📖 目录</div>
+      <div class="preview-toc-list" id="previewTocList">
+        <!-- 动态填充 -->
+      </div>
+    </div>
+    <!-- 右侧内容 -->
+    <div class="preview-content" id="previewContent">
+      <div class="chapter-loading">
+        <span class="spinner-dot"></span>
+        <span class="spinner-dot"></span>
+        <span class="spinner-dot"></span>
+      </div>
+    </div>
+  </div>
+  <!-- 底栏-导航 -->
+  <div class="preview-bottombar">
+    <button class="preview-nav-btn" id="previewPrevBtn" disabled>◀ 上一页</button>
+    <span class="preview-nav-indicator" id="previewNavIndicator">- / -</span>
+    <button class="preview-nav-btn" id="previewNextBtn" disabled>下一页 ▶</button>
+  </div>
+</div>
+
+<!-- ═══════ JavaScript ═══════ -->
+<script>
+(function(){
+  'use strict';
+
+  // ========== DOM 引用 ==========
+  const $ = (id) => document.getElementById(id);
+  const searchInput = $('novelSearchInput');
+  const searchClear = $('novelSearchClear');
+  const searchBtn = $('novelSearchBtn');
+  const bookIdInput = $('novelBookIdInput');
+  const bookIdClear = $('novelIdClear');
+  const loadBtn = $('novelLoadBtn');
+  const resultsArea = $('novelResultsArea');
+
+  // 高级选项
+  const advToggle = $('advancedToggle');
+  const advPanel = $('advancedPanel');
+  const proxyToggle = $('proxyToggle');
+  const proxyAddrInput = $('proxyAddrInput');
+  const proxyAddrClear = $('proxyAddrClear');
+  const proxySourceSelect = $('proxySourceSelect');
+
+  // 详情弹窗
+  const detailModal = $('detailModal');
+  const detailModalClose = $('detailModalClose');
+  const detailModalTitle = $('detailModalTitle');
+  const detailModalBody = $('detailModalBody');
+
+  // 章节预览
+  const previewOverlay = $('previewOverlay');
+  const previewChapterTitle = $('previewChapterTitle');
+  const previewTocList = $('previewTocList');
+  const previewContent = $('previewContent');
+  const previewPrevBtn = $('previewPrevBtn');
+  const previewNextBtn = $('previewNextBtn');
+  const previewNavIndicator = $('previewNavIndicator');
+  const previewCloseBtn = $('previewCloseBtn');
+  const previewFullscreenBtn = $('previewFullscreenBtn');
+  const previewTocToggle = $('previewTocToggle');
+  const previewToc = $('previewToc');
+  // ★ 阅读设置
+  const previewSettingsBtn = $('previewSettingsBtn');
+  const previewSettingsPop = $('previewSettingsPop');
+  const previewFontRange = $('previewFontRange');
+  const previewFontMinus = $('previewFontMinus');
+  const previewFontPlus = $('previewFontPlus');
+  const previewFontReset = $('previewFontReset');
+
+  // ========== 状态 ==========
+  const API_BASE = '/api/novel';
+  let proxyEnabled = true;    // 默认开启代理（本地代理）
+  let proxyUrl = 'local';     // 默认本地代理 (Tomato-Novel-Downloader)
+  let currentBookData = null;   // 当前详情弹窗的书籍数据
+  let currentChapters = [];     // 章节列表
+  let currentChapterIdx = -1;   // 当前预览章节索引
+  let currentBookId = '';      // 当前书籍ID（用于缓存隔离）
+  let chapterCache = new Map(); // 章节内容缓存: book_id+idx → content HTML
+  let prefetchQueue = [];       // 预取队列
+  let downloadTimer = null;
+  let _activeAbort = null;       // 当前章的 AbortController, 快速切章时中断旧请求
+  let _loadGeneration = 0;        // 加载代数, 切章时递增，过期请求直接丢弃
+  let _proxyQueue = 0;            // 代理请求并发计数, 超过 2 则排队
+  let _previewLocalOnly = false;  // ★ 下载库预览：正文全程只读本地，绝不联网
+  // ★ 本地零命中 → 本次正在做"联网兜底"的章节索引（-1 = 当前无兜底）。
+  //   作用：① 兜底结束恢复 _previewLocalOnly；② 防止在线路径再次失败时**无限递归**。
+  let _localFallbackFor = -1;
+  let _localAvailCache = new Map(); // book_id → 是否在本地库（决定预览是否走"本地只读"）
+
+  // ══════════════════════════════════════════════════════════════════════
+  // ★★★ 章节加载分区常量（全站唯一真源，禁止再散落魔法数字 10）★★★
+  //
+  //  实测结论（2026-09，多本书反复验证）：
+  //    番茄官网 /reader/{id} 的 __INITIAL_STATE__ 只对**前 9 章**暴露完整正文，
+  //    即 **索引 0~8**；
+  //    索引 **9 起**（第 10 章）直连只能拿到约 114~139 字的**试读片段**，
+  //    若把它当正文渲染，读者会看到"十章之后内容突然只剩一句话"。
+  //
+  //  ★ 注意：这里曾经写成 "前 10 章 / idx < 10"，导致**第 10 章（idx=9）被错当直连区**，
+  //    正是用户报障"十章之后走官网直连加载、只出残缺内容"的直接原因。故：
+  //      · DIRECT_MAX_IDX = 8   ← 直连**可用**的最大索引（含）
+  //      · 索引 >= 9 一律本地代理，**绝不回退官网直连**
+  //    并用 PROXY_MIN_IDX = DIRECT_MAX_IDX + 1 作为"必须走本地代理"的下界，
+  //    所有判断点统一引用常量，杜绝再次写错偏移。
+  // ══════════════════════════════════════════════════════════════════════
+  // ★ 2026-12：按用户要求「正文预览不使用官网直连」，前段直连整体关闭：
+  //   DIRECT_MAX_IDX = -1 ⇒ PROXY_MIN_IDX = 0，**所有章节**统一走本地番茄代理：
+  //     · 在线书（不在下载库）→ /preview-chapter（本地下载器取完整正文，读完回收）
+  //     · 下载库书 → /local-chapters?local_only=1（纯本地读取）
+  //   官网直连只保留"章节可见试读片段"，既不可靠也会造成前后段体验割裂，不再使用。
+  const DIRECT_MAX_IDX = -1;                     // 官网直连已禁用（-1 = 无任何章节走直连）
+  const PROXY_MIN_IDX  = DIRECT_MAX_IDX + 1;     // 本地代理接管的最小章节索引（=0）
+
+  // ★ 直连内容"残缺自检"阈值：低于此长度视为试读片段，判定直连失效并转本地代理。
+  //   这是**第二道防线**——即便官网日后调整免费试读边界（如从 9 章收紧到 5 章），
+  //   也不会再把残缺片段当正文渲染给用户。
+  const DIRECT_MIN_CONTENT_LEN = 400;
+
+  // ========== 工具函数 ==========
+  function decodeHTML(str) {
+    if (!str) return '';
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function proxyImage(uri) {
+    if (!uri) return '';
+    return '/api/proxy-image?url=' + btoa(encodeURIComponent(uri));
+  }
+
+  function copyText(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch(e) {}
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function escapeHTML(str) {
+    const div = document.createElement('div');
+    div.textContent = str || '';
+    return div.innerHTML;
+  }
+
+  // ========== 搜索 & 加载书籍 ==========
+  async function doSearch() {
+    const q = searchInput.value.trim();
+    if (!q) return;
+    // ★★ 纯数字输入 = book_id → **直接打开详情弹窗**（★ 本轮新增）★★
+    //   为什么：后端 `/search` 对纯数字会把该书置顶，但前端仍需用户再手动点一次；
+    //   而一旦该书在官网已下架（实测：推背图（金圣叹批注）7367260259594800153
+    //   → fanqienovel 返回 404），搜索结果里会出现一堆**无关的**推荐内容，
+    //   用户以为"搜错了/详情打不开"。
+    //   这里直接按 ID 打开详情页，语义明确、少一步操作。
+    if (/^\d{6,}$/.test(q)) {
+      resultsArea.innerHTML = '';
+      openDetailModal(q);
+      return;
+    }
+    resultsArea.innerHTML = '<div class="novel-loading-spinner"><span class="spinner-dot"></span><span class="spinner-dot"></span><span class="spinner-dot"></span> 搜索中...</div>';
+
+    try {
+      const form = new FormData();
+      form.append('q', q);
+      const resp = await fetch(API_BASE + '/search', { method: 'POST', body: form });
+      const data = await resp.json();
+      renderResults(data.results || [], q);
+    } catch(e) {
+      resultsArea.innerHTML = '<div class="novel-info-msg">❌ 搜索失败：' + escapeHTML(e.message) + '</div>';
+    }
+  }
+
+  function renderResults(results, query) {
+    if (!results || results.length === 0) {
+      resultsArea.innerHTML = '<div class="novel-info-msg">未找到与 "' + escapeHTML(query) + '" 相关的小说</div>';
+      return;
+    }
+    let html = '<div class="novel-results-title">找到 ' + results.length + ' 个结果</div>';
+    results.forEach((item) => {
+      const cover = proxyImage(item.thumb_url || item.cover_url || item.thumbUri || item.cover || '');
+      const name = escapeHTML(item.book_name || item.title || item.name || '未知');
+      const author = escapeHTML(item.author || '未知');
+      const bid = escapeHTML(item.book_id || item.id || '');
+      // ★ 不截断简介：搜索结果卡片也展示**完整**书籍信息（用户要求"不要省略信息"）
+      const desc = escapeHTML(item.abstract || item.description || '');
+      html += '<div class="novel-result-item" data-book-id="' + bid + '">';
+      html += '<div class="novel-result-cover">' + (cover ? '<img src="' + cover + '" alt="" loading="lazy">' : '') + '</div>';
+      html += '<div class="novel-result-info">';
+      html += '<div class="novel-result-name">' + name + '</div>';
+      html += '<div class="novel-result-meta"><span>作者：' + author + '</span></div>';
+      if (desc) html += '<div class="novel-result-desc">' + desc + '</div>';
+      html += '</div></div>';
+    });
+    resultsArea.innerHTML = html;
+
+    // 绑定点击：打开弹窗
+    resultsArea.querySelectorAll('.novel-result-item').forEach(el => {
+      el.addEventListener('click', function() {
+        const bookId = this.dataset.bookId;
+        if (bookId) openDetailModal(bookId);
+      });
+    });
+  }
+
+  // 通过ID/链接直接加载
+  async function loadBookById() {
+    const input = bookIdInput.value.trim();
+    if (!input) return;
+    resultsArea.innerHTML = '';
+
+    let bookId = input;
+    // 非纯数字则尝试解析链接
+    if (!/^\d+$/.test(input)) {
+      resultsArea.innerHTML = '<div class="novel-loading-spinner"><span class="spinner-dot"></span><span class="spinner-dot"></span><span class="spinner-dot"></span> 解析链接...</div>';
+      try {
+        const resp = await fetch(API_BASE + '/resolve-link?url=' + encodeURIComponent(input));
+        const data = await resp.json();
+        if (data.error) {
+          resultsArea.innerHTML = '<div class="novel-info-msg">❌ ' + escapeHTML(data.error) + '</div>';
+          return;
+        }
+        bookId = data.book_id;
+      } catch(e) {
+        resultsArea.innerHTML = '<div class="novel-info-msg">❌ 解析链接失败</div>';
+        return;
+      }
+    }
+    resultsArea.innerHTML = '';
+    openDetailModal(bookId);
+  }
+
+  // ========== 详情弹窗 ==========
+  async function openDetailModal(bookId) {
+    detailModal.classList.remove('hidden');
+    detailModalTitle.textContent = '小说详情';
+    detailModalBody.innerHTML = '<div class="novel-loading-spinner" style="padding:40px"><span class="spinner-dot"></span><span class="spinner-dot"></span><span class="spinner-dot"></span></div>';
+    // 下载库弹窗加宽类不适用于详情弹窗
+    const dCard = detailModal.querySelector('.modal-card');
+    if (dCard) dCard.classList.remove('library-modal');
+
+    try {
+      // 目录信息始终直连
+      const url = API_BASE + '/book/' + bookId;
+      // ★★ 必须校验 HTTP 状态码（★ 本轮修复）★★
+      //   历史坑：只写 `fetch(url).then(r=>r.json())`，而后端失败时返回的是
+      //   HTTP 400 + `{"detail":"无法解析章节目录"}`，**照样能解析成 JSON**，
+      //   于是 `info.chapters` 为 undefined → 详情页**简介 0 字、目录 0 行、
+      //   预览按钮全失效**（实测：推背图（金圣叹批注）7367260259594800153）。
+      //   而 catch 只在网络层异常时触发，HTTP 4xx 根本不会进 catch。
+      //   → 这里显式取 r.ok，非 2xx 直接抛错，交给下面的兜底逻辑处理。
+      const resp = await fetch(url);
+      let info = null;
+      try { info = await resp.json(); } catch (e) { info = null; }
+      if (!resp.ok || !info) {
+        const detail = (info && (info.detail || info.message)) || ('HTTP ' + resp.status);
+        throw new Error(detail);
+      }
+      // ★ 即便 HTTP 200，也要保证 chapters 是数组（后端本地兜底可能给空）
+      info.chapters = Array.isArray(info.chapters) ? info.chapters : [];
+      currentBookData = info;
+      currentChapters = info.chapters;
+      currentBookId = info.book_id || bookId;
+      chapterCache.clear();
+      _registerChapterIdx();   // ★ 重建 itemId→索引 反查表（越界直连拦截依赖它）
+
+      renderDetailModal(info);
+      detailModalTitle.textContent = info.book_name || '小说详情';
+      // ★ 目录为空时给出明确提示（而不是静默显示空白列表）
+      if (!currentChapters.length) {
+        const lc = document.getElementById('chapterListContainer');
+        if (lc) {
+          lc.innerHTML = '<div class="novel-info-msg">⚠ 暂无法获取章节目录（官网接口不可用，本地也无缓存）。'
+            + '可稍后重试，或先「开始下载」由下载器补齐目录。</div>';
+        }
+      }
+    } catch(e) {
+      detailModalBody.innerHTML = '<div class="novel-info-msg">❌ 加载失败：' + escapeHTML(e.message) + '</div>';
+    }
+  }
+
+  function closeDetailModal() {
+    detailModal.classList.add('hidden');
+    // 恢复弹窗默认宽度
+    const dCard = detailModal.querySelector('.modal-card');
+    if (dCard) dCard.classList.remove('library-modal');
+    currentBookData = null;
+    currentBookId = '';
+    currentChapters = [];
+    chapterCache.clear();
+    _registerChapterIdx();
+    if (downloadTimer) { clearInterval(downloadTimer); downloadTimer = null; }
+  }
+
+  function renderDetailModal(info) {
+    const cover = proxyImage(info.cover_url || '');
+    const name = escapeHTML(info.book_name || '未知');
+    const author = escapeHTML(info.author || '未知');
+    const total = info.total || currentChapters.length;
+    const desc = escapeHTML(info.abstract || info.description || '');
+
+    let html = '<div class="detail-header">';
+    html += '<div class="detail-cover-wrap"><div class="detail-cover">';
+    if (cover) html += '<img src="' + cover + '" alt="封面">';
+    html += '</div></div>';
+    html += '<div class="detail-info">';
+    html += '<h3>' + name + '</h3>';
+    html += '<div class="meta"><span>👤 ' + author + '</span><span>📚 共 ' + total + ' 章</span></div>';
+    html += '<span class="book-id-tag">ID: <span class="bid-id">' + escapeHTML(info.book_id || '') + '</span> ';
+    html += '<button class="bid-copy" onclick="event.stopPropagation();var t=this,n=t.parentElement.querySelector(\'.bid-id\').textContent;';
+    html += '(function(){var e=document.createElement(\'textarea\');e.value=n;e.style.position=\'fixed\';e.style.opacity=\'0\';';
+    html += 'document.body.appendChild(e);e.select();document.execCommand(\'copy\');document.body.removeChild(e);';
+    html += 't.textContent=\'✔\';setTimeout(function(){t.textContent=\'📋\'},1500)})()">📋</button></span>';
+    html += '</div></div>';
+
+    if (desc) {
+      html += '<div class="detail-desc">' + desc + '</div>';
+    }
+
+    // 下载区域 —— 单一「开始下载」：自动下载整本小说的 TXT + EPUB 两种格式
+    // ★ 已移除章节范围选择：始终下载整本
+    html += '<div class="section-title">⬇ 下载整本小说</div>';
+    html += '<div class="dl-options">';
+    html += '<button class="btn-dl" id="dlStartBtn" data-fmt="both">开始下载</button>';
+    html += '<span class="dl-note" style="font-size:.72rem;color:var(--text-secondary);align-self:center">将自动下载 TXT 与 EPUB 两种格式（共 ' + total + ' 章）</span>';
+    html += '</div>';
+    html += '<div id="dlProgressArea"></div>';
+
+    // 章节列表
+    html += '<div class="section-title">📑 章节目录（点击预览按钮查看内容）</div>';
+    html += '<div class="chapter-list" id="chapterListContainer">';
+    currentChapters.forEach((ch, i) => {
+      html += '<div class="chapter-item">';
+      html += '<span class="chapter-idx">' + (i + 1) + '</span>';
+      html += '<span class="chapter-name">' + escapeHTML(ch.title || '第' + (i + 1) + '章') + '</span>';
+      html += '<button class="chapter-preview-btn" data-ch-idx="' + i + '">预览</button>';
+      html += '</div>';
+    });
+    html += '</div>';
+
+    detailModalBody.innerHTML = html;
+
+    // 绑定下载事件 - 使用闭包捕获当前 total，防止后续覆盖
+    // ★ 单一「开始下载」：始终下载【整本】，完成后同时提供 TXT / EPUB 两个保存按钮
+    const bookTotal = total;
+    const bookId = info.book_id;
+    const dlStartBtn = document.getElementById('dlStartBtn');
+    if (dlStartBtn) {
+      dlStartBtn.addEventListener('click', function () {
+        startDownload(bookId, 1, bookTotal, bookTotal, 'both');
+      });
+    }
+
+    // 绑定章节预览按钮（事件委托）
+    const chContainer = $('chapterListContainer');
+    if (chContainer) {
+      chContainer.addEventListener('click', function(e) {
+        const btn = e.target.closest('.chapter-preview-btn');
+        if (!btn) return;
+        const idx = parseInt(btn.dataset.chIdx);
+        if (!isNaN(idx)) openChapterPreview(idx);
+      });
+    }
+  }
+
+  // ========== 下载逻辑 ==========
+  // fmt: 'both'（整本下载 TXT+EPUB）| 'txt' | 'epub'
+  async function startDownload(bookId, start, end, total, fmt) {
+    fmt = (fmt === 'both') ? 'both' : ((fmt === 'epub') ? 'epub' : 'txt');
+    const progArea = $('dlProgressArea');
+    if (!progArea) return;
+
+    // ★ 本地代理：交给番茄下载器（Rust）执行，本服务轮询其任务
+    if (proxyEnabled && proxyUrl === 'local') {
+      progArea.innerHTML = '<div class="novel-loading-spinner"><span class="spinner-dot"></span><span class="spinner-dot"></span><span class="spinner-dot"></span> 本地代理启动中...</div>';
+      try {
+        const resp = await fetch(API_BASE + '/local-download', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ book_id: bookId, start: start - 1, end })
+        });
+        const data = await resp.json();
+        if (!data.ok) throw new Error(data.detail || '本地代理任务创建失败');
+        const jobId = (data.job && data.job.id) || null;
+        pollLocalDownload(bookId, progArea, start, end, jobId, total, fmt);
+      } catch(e) {
+        progArea.innerHTML = '<div class="novel-info-msg" style="color:var(--red)">❌ ' + escapeHTML(e.message) + '</div>';
+      }
+      return;
+    }
+
+    progArea.innerHTML = '<div class="novel-loading-spinner"><span class="spinner-dot"></span><span class="spinner-dot"></span><span class="spinner-dot"></span> 准备下载...</div>';
+
+    try {
+      const body = { book_id: bookId, start: start - 1, end: end };
+      if (proxyEnabled && proxyUrl) body.proxy_url = proxyUrl;
+      const resp = await fetch(API_BASE + (proxyEnabled && proxyUrl ? '/download-via-proxy' : '/download'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await resp.json();
+      if (!data.task_id) throw new Error('创建下载任务失败');
+      pollDownloadProgress(data.task_id, progArea, bookId, fmt);
+    } catch(e) {
+      progArea.innerHTML = '<div class="novel-info-msg" style="color:var(--red)">❌ ' + escapeHTML(e.message) + '</div>';
+    }
+  }
+
+  // ★ 本地代理任务轮询（tomato jobs）
+  // jobId：目标任务 id（优先显示该任务；后台新任务不干扰下载进度显示）
+  // dlTotalVal：全书总章数，用于判断整本下载 → 生成整本快照（下载库入库依据）
+  function pollLocalDownload(bookId, area, dlStartVal, dlEndVal, jobId, dlTotalVal, fmt) {
+    fmt = (fmt === 'epub') ? 'epub' : 'txt';
+    if (downloadTimer) clearInterval(downloadTimer);
+    downloadTimer = setInterval(async () => {
+      try {
+        const resp = await fetch(API_BASE + '/local-progress?book_id=' + encodeURIComponent(bookId));
+        const data = await resp.json();
+        const jobs = data.jobs || [];
+        const states = ['queued','running','working','done','error','failed'];
+        let job = null;
+        if (jobId) {
+          job = jobs.find(j => j.id === jobId) || null;
+        }
+        if (!job) {
+          job = jobs.filter(j => states.includes(j.state)).sort((a,b) => b.id - a.id)[0] || null;
+        }
+        if (!job) {
+          area.innerHTML = '<div class="novel-info-msg">⏳ 等待番茄下载器任务...</div>';
+          return;
+        }
+        const p = job.progress || {};
+        const total = p.chapter_total || 0;
+        const saved = p.saved_chapters || 0;
+        const pct = total > 0 ? Math.round(saved / total * 100) : 0;
+        let html = '<div class="novel-prog-bar"><div class="novel-prog-fill" style="width:' + pct + '%"></div>';
+        html += '<div class="novel-prog-text">' + pct + '%</div></div>';
+        html += '<div class="novel-prog-msg">' + escapeHTML(job.title || '') + ' ' + saved + '/' + total + ' 章 (番茄下载器)</div>';
+        if (job.state === 'done') {
+          clearInterval(downloadTimer);
+          downloadTimer = null;
+          const bid = job.book_id || bookId || '';
+          // ★ 生成 epub 快照并按入库规则写入下载库（整本）
+          fetch(API_BASE + '/local-snapshot', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ book_id: bid, start: 1, end: dlTotalVal || 0, total: dlTotalVal || 0 })
+          }).catch(function () {});
+          const txtUrl = API_BASE + '/local-download-txt/' + encodeURIComponent(bid);
+          const epubUrl = API_BASE + '/local-download-epub/' + encodeURIComponent(bid);
+          html += '<div class="novel-dl-complete">';
+          html += '<div class="dl-tip" id="dlCompleteTip">✅ 已保存到下载库（TXT + EPUB 整本）</div>';
+          html += '<div class="novel-dl-actions" style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">';
+          html += '<a class="btn-file" id="dlSaveTxtBtn" href="' + txtUrl + '" download>保存TXT到本地</a>';
+          html += '<a class="btn-file" id="dlSaveEpubBtn" href="' + epubUrl + '" download>保存EPUB到本地</a>';
+          html += '</div></div>';
+          // 完成提示 4 秒后淡出消失（下载按钮保留）
+          setTimeout(function() {
+            const tip = document.getElementById('dlCompleteTip');
+            if (tip) tip.style.opacity = '0';
+          }, 4000);
+        } else if (['error','failed'].includes(job.state)) {
+          clearInterval(downloadTimer);
+          downloadTimer = null;
+          html += '<div class="novel-info-msg" style="color:var(--red)">下载失败</div>';
+        }
+        area.innerHTML = html;
+      } catch(e) {}
+    }, 1000);
+  }
+
+  function pollDownloadProgress(taskId, area, bookId, fmt) {
+    fmt = (fmt === 'epub') ? 'epub' : 'txt';
+    if (downloadTimer) clearInterval(downloadTimer);
+    downloadTimer = setInterval(async () => {
+      try {
+        const resp = await fetch(API_BASE + '/progress/' + taskId);
+        const p = await resp.json();
+        const pct = p.progress || 0;
+        let html = '<div class="novel-prog-bar"><div class="novel-prog-fill" style="width:' + pct + '%"></div>';
+        html += '<div class="novel-prog-text">' + pct + '%</div></div>';
+        html += '<div class="novel-prog-msg">' + escapeHTML(p.message || '') + '</div>';
+        if (p.failed !== undefined && p.total !== undefined) {
+          html += '<div class="novel-prog-stats">成功：' + (p.total - p.failed) + ' / 失败：' + p.failed + '</div>';
+        }
+        if (p.status === 'completed') {
+          clearInterval(downloadTimer);
+          downloadTimer = null;
+          const bid = bookId || '';
+          const txtUrl = API_BASE + '/local-download-txt/' + encodeURIComponent(bid);
+          const epubUrl = API_BASE + '/local-download-epub/' + encodeURIComponent(bid);
+          html += '<div class="novel-dl-complete">';
+          html += '<div class="dl-tip" id="dlCompleteTip">✅ 已保存到下载库（TXT + EPUB 整本）</div>';
+          html += '<div class="novel-dl-actions" style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">';
+          html += '<a class="btn-file" id="dlSaveTxtBtn" href="' + txtUrl + '" download>保存TXT到本地</a>';
+          html += '<a class="btn-file" id="dlSaveEpubBtn" href="' + epubUrl + '" download>保存EPUB到本地</a>';
+          html += '</div></div>';
+        } else if (p.status === 'failed') {
+          clearInterval(downloadTimer);
+          downloadTimer = null;
+          html += '<div class="novel-info-msg" style="color:var(--red)">下载失败</div>';
+        }
+        area.innerHTML = html;
+      } catch(e) {}
+    }, 800);
+  }
+
+  // ========== 章节预览 ==========
+  async function openChapterPreview(idx) {
+    if (idx < 0 || idx >= currentChapters.length) return;
+    currentChapterIdx = idx;
+
+    // 1. 立即显示预览覆盖层和TOC（零延迟）
+    detailModal.classList.add('hidden');
+    previewOverlay.classList.remove('hidden');
+    if (previewTocList.children.length !== currentChapters.length) renderToc();
+    updateTocActive();
+    scrollTocToActive();
+    updateNavButtons();
+
+    // 2. 先显示占位内容（章节标题），然后异步加载正文
+    const ch = currentChapters[idx];
+    previewContent.innerHTML = '<div class="chapter-body"><h2 class="chapter-content-title">' + escapeHTML(ch.title || '') + '</h2><div class="chapter-loading" style="padding:20px"><span class="spinner-dot"></span><span class="spinner-dot"></span><span class="spinner-dot"></span></div></div>';
+    applyPreviewFont();   // ★ 应用当前字号（本次预览会话内持续生效）
+    _resetPaging(false);  // ★ 从第 1 页开始
+
+    // ★ 普适策略：详情页预览也优先"本地只读"——只要该书在本地下载库中已有数据，
+    //   就与下载库预览完全同路径（零网络、秒开、不依赖官网/代理可用性）。
+    //   本地库没有该书时才走原来的联网链路（在线试读）。
+    _previewLocalOnly = await detectLocalAvailable(currentBookId);
+
+    await loadChapterContent(idx);
+  }
+
+  // ★ 判定本地下载库是否已收录该书（决定预览是否走"本地只读"）。
+  //   结果按 book_id 缓存，避免每次预览都请求；失败按"不可用"处理（保持联网原逻辑）。
+  async function detectLocalAvailable(bookId) {
+    if (!bookId) return false;
+    if (_localAvailCache.has(bookId)) return _localAvailCache.get(bookId);
+    let ok = false;
+    try {
+      const r = await fetch(API_BASE + '/local-library', { cache: 'no-store' });
+      if (r.ok) {
+        const d = await r.json();
+        const files = d.files || d.books || [];
+        ok = files.some(f => String(f.book_id) === String(bookId));
+      }
+    } catch (e) { ok = false; }
+    _localAvailCache.set(bookId, ok);
+    return ok;
+  }
+
+  function closePreview() {
+    previewOverlay.classList.add('hidden');
+    // ★ 关闭预览：收起阅读设置弹窗（字号本身保留，下次打开预览继续生效）
+    _closeSettingsPop();
+    // ★ 关闭预览即退出"本地只读"模式（下次从在线书进入预览时可正常联网）
+    _previewLocalOnly = false;
+    // ★ 通知后端回收本次预览的临时数据（后端会核对，绝不误删用户自己的书）
+    notifyPreviewClose();
+    // 返回详情弹窗
+    if (currentBookData) {
+      detailModal.classList.remove('hidden');
+    }
+    // 取消预取
+    prefetchQueue = [];
+  }
+
+  // ★ 记录本次预览会话中"走过后端临时预览通道"的书（关闭时通知后端回收）
+  const _previewTmpBooks = new Set();
+  function _markPreviewTmpBook(bid) {
+    if (bid) _previewTmpBooks.add(String(bid));
+  }
+  function notifyPreviewClose() {
+    if (!_previewTmpBooks.size) return;
+    const bids = Array.from(_previewTmpBooks);
+    _previewTmpBooks.clear();
+    try {
+      // fire-and-forget：关闭预览不阻塞 UI；失败也无妨（后端 TTL 兜底回收）
+      fetch(API_BASE + '/preview-close', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ book_ids: bids }),
+        keepalive: true
+      }).catch(() => {});
+    } catch (e) {}
+  }
+
+  // ★ 收起阅读设置弹窗
+  function _closeSettingsPop() {
+    if (previewSettingsPop && !previewSettingsPop.classList.contains('hidden')) {
+      previewSettingsPop.classList.add('hidden');
+    }
+    if (previewSettingsBtn) {
+      previewSettingsBtn.classList.remove('active');
+      previewSettingsBtn.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  // ★ 切换阅读设置弹窗显隐
+  function _toggleSettingsPop() {
+    if (!previewSettingsPop) return;
+    const willShow = previewSettingsPop.classList.contains('hidden');
+    if (willShow) {
+      previewSettingsPop.classList.remove('hidden');
+      if (previewSettingsBtn) {
+        previewSettingsBtn.classList.add('active');
+        previewSettingsBtn.setAttribute('aria-expanded', 'true');
+      }
+    } else {
+      _closeSettingsPop();
+    }
+  }
+
+  // ★ 下载库书籍预览：加载番茄目录 → 打开已有章节预览页，正文读取服务器本地书籍内容（local_only）
+  //    用相对路径而非 API_BASE，避免任何作用域/打包异常
+  // ★ 从下载库打开预览：要求"秒开"——立即切到预览层并显示加载态，
+  //   目录与正文在后台加载完成后填充，避免等待接口造成点击无响应。
+  window.previewLibraryBook = async function(bookId, bookName) {
+    const _esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+      ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    // 1) 立即打开预览覆盖层（零延迟）
+    detailModal.classList.add('hidden');
+    previewOverlay.classList.remove('hidden');
+    previewTocList.innerHTML = '<div class="preview-toc-item" style="color:var(--muted)"><span class="spinner-dot"></span><span class="spinner-dot"></span><span class="spinner-dot"></span></div>';
+    previewChapterTitle.textContent = bookName || '';
+    previewContent.innerHTML = '<div class="chapter-body"><h2 class="chapter-content-title">' + _esc(bookName || '') + '</h2>'
+      + '<div class="chapter-loading" style="padding:40px 20px"><span class="spinner-dot"></span><span class="spinner-dot"></span><span class="spinner-dot"></span></div></div>';
+    if (previewPrevBtn) previewPrevBtn.disabled = true;
+    if (previewNextBtn) previewNextBtn.disabled = true;
+    if (previewNavIndicator) previewNavIndicator.textContent = '';
+    // 作废上一本书可能残留的加载代数
+    _loadGeneration++;
+    const myGen = _loadGeneration;
+
+    try {
+      // 2) 目录：优先走轻量目录接口（只返回标题，不读正文），秒开
+      let chapters = [];
+      try {
+        const lt = await fetch('/api/novel/library-toc/' + encodeURIComponent(bookId)).then(r => r.json());
+        chapters = (lt.chapters || []).map(c => ({ id: c.id, title: c.title }));
+      } catch (e) { /* 轻量接口失败 → 回退常规目录接口 */ }
+      if (myGen !== _loadGeneration) return;   // 用户已离开/切换
+      if (!chapters.length) {
+        const info = await fetch('/api/novel/book/' + encodeURIComponent(bookId)).then(r => r.json());
+        chapters = info.chapters || [];
+        if (myGen !== _loadGeneration) return;
+      }
+      if (!chapters.length) {
+        previewContent.innerHTML = '<div class="chapter-body"><div style="text-align:center;color:var(--muted);padding:60px 20px;font-size:.85rem">获取目录失败<br><button type="button" onclick="previewLibraryBook(\'' + bookId + '\',\'' + _esc(bookName || '') + '\')" style="margin-top:16px;padding:8px 24px;background:rgba(0,229,255,.12);color:var(--accent);border:1px solid rgba(0,229,255,.3);border-radius:var(--radius);cursor:pointer;font-size:.8rem;font-family:inherit">点击重试</button></div></div>';
+        return;
+      }
+      currentBookId = bookId;
+      currentBookData = { book_id: bookId, book_name: bookName || '' };
+      currentChapters = chapters;
+      chapterCache.clear();
+      _registerChapterIdx();   // ★ 重建 itemId→索引 反查表
+      currentChapterIdx = 0;
+      // ★ 下载库预览：全程只读本地（正文一律走 local-chapters?local_only=1），
+      //   绝不触碰官网直连/代理，保证"纯本地 + 秒开"，且不因直连 400 卡在"正文加载中"。
+      _previewLocalOnly = true;
+      // 3) 渲染目录并加载第 1 章正文
+      renderToc();
+      updateTocActive();
+      scrollTocToActive();
+      updateNavButtons();
+      const ch0 = currentChapters[0] || {};
+      previewContent.innerHTML = '<div class="chapter-body"><h2 class="chapter-content-title">' + escapeHTML(ch0.title || '') + '</h2><div class="chapter-loading" style="padding:20px"><span class="spinner-dot"></span><span class="spinner-dot"></span><span class="spinner-dot"></span></div></div>';
+      applyPreviewFont();
+      _resetPaging(false);   // ★ 从第 1 页开始
+      await loadChapterContent(0);
+    } catch (e) {
+      if (myGen !== _loadGeneration) return;
+      previewContent.innerHTML = '<div class="chapter-body"><div style="text-align:center;color:var(--muted);padding:60px 20px;font-size:.85rem">打开预览失败：' + _esc(e.message) + '</div></div>';
+    }
+  };
+
+  function renderToc() {
+    let html = '';
+    currentChapters.forEach((ch, i) => {
+      html += '<div class="preview-toc-item" data-toc-idx="' + i + '">' + (i + 1) + '. ' + escapeHTML(ch.title || '第' + (i + 1) + '章') + '</div>';
+    });
+    previewTocList.innerHTML = html;
+
+    // 绑定TOC点击
+    previewTocList.querySelectorAll('.preview-toc-item').forEach(el => {
+      el.addEventListener('click', function() {
+        const idx = parseInt(this.dataset.tocIdx);
+        if (!isNaN(idx)) switchChapter(idx);
+      });
+    });
+  }
+
+  function updateTocActive() {
+    previewTocList.querySelectorAll('.preview-toc-item').forEach((el, i) => {
+      el.classList.toggle('active', i === currentChapterIdx);
+    });
+  }
+
+  function scrollTocToActive() {
+    const active = previewTocList.querySelector('.preview-toc-item.active');
+    if (active) {
+      active.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }
+
+  function updateNavButtons() {
+    const ch = currentChapters[currentChapterIdx];
+    previewChapterTitle.textContent = '第' + (currentChapterIdx + 1) + '章 ' + (ch ? (ch.title || '') : '');
+    // ★ 指示器显示「本页 / 总页」（用户要求），由 _syncPageIndicator 统一维护
+    _syncPageIndicator();
+    _updatePageButtons();
+  }
+
+  // ══════════════════════════════════════════════════════════
+  // ★ 阅读设置：字号调节
+  //   · 弹窗入口在顶栏「全屏」按钮左侧
+  //   · 字号写入 previewContent 的内联 style（优先级最高，压过所有 CSS 规则）
+  //   · 变量保存在 previewFontPx，只在页面内存中 → 关闭预览后重开即恢复默认
+  // ══════════════════════════════════════════════════════════
+  const FONT_MIN = 12, FONT_MAX = 26, FONT_DEFAULT = 14.4;  // 14.4px = 0.9rem（现有默认值）
+  let previewFontPx = FONT_DEFAULT;
+
+  function applyPreviewFont() {
+    if (!previewContent) return;
+    const px = Math.min(FONT_MAX, Math.max(FONT_MIN, previewFontPx));
+    previewFontPx = px;
+    // ★ 用内联样式：.preview-content .chapter-body{font-size:.9rem} 的 CSS 规则
+    //   在移动端媒体查询下还会变成 .85rem，内联 style 能确保任何视口下都生效
+    const body = previewContent.querySelector('.chapter-body');
+    if (body) body.style.fontSize = px + 'px';
+    // 行高按 2 倍字号同步（与设计稿 line-height:2 一致），保证"一屏能放多少行"随字号合理变化
+    if (body) body.style.lineHeight = '2';
+    // 字号变化 → 整章重排、栏数变化 → 重新量测总页数并保持当前页尽量不跳
+    //   （用 min 收敛：字号变大后页数变多，当前页号仍有效；变小则夹到最后一页）
+    _measurePages();
+    if (currentPage > totalPages - 1) currentPage = Math.max(0, totalPages - 1);
+    _renderPage();
+    // 同步弹窗内的数值显示
+    const lab = $('previewFontLabel');
+    if (lab) lab.textContent = px.toFixed(1) + ' px';
+    const rng = $('previewFontRange');
+    if (rng && Math.abs(parseFloat(rng.value) - px) > 0.01) rng.value = String(px);
+    try { localStorage.setItem('novelPreviewFontPx', String(px)); } catch (e) {}
+  }
+
+  // 恢复上次的字号（同一预览会话/刷新后仍生效；关闭预览不清除，页面刷新才重新读取）
+  function loadPreviewFontPref() {
+    try {
+      const v = parseFloat(localStorage.getItem('novelPreviewFontPx'));
+      if (!isNaN(v) && v >= FONT_MIN && v <= FONT_MAX) previewFontPx = v;
+    } catch (e) {}
+  }
+
+  // ══════════════════════════════════════════════════════════
+  // ★ 分页阅读引擎（真分页：一页 = 一屏，随字号自适应）
+  //
+  //   原理：正文容器做成 CSS 多栏（column-width = 一栏宽，height = 一屏高），
+  //     一段完整内容会被渲染引擎自动切成 N 栏，每栏恰好一屏高。
+  //     翻页 = 用 transform:translateX 平移整栏宽度 → 瞬时切换、无滚动。
+  //
+  //   ★ 为什么不会再出现"截断 / 跨页重复"：
+  //     多栏布局由浏览器保证「一行文字绝不跨栏」，
+  //     栏与栏之间是硬边界，天然不存在半行、也无重叠区。
+  //     字号变化后栏内容自动重排、栏数自动变化，无需手工算行高。
+  // ══════════════════════════════════════════════════════════
+  const PAGE_GAP = 48;          // 栏间距（px），与 CSS 里设置的值保持一致
+  let currentPage = 0;          // 当前页号（0-based，仅章内）
+  let totalPages = 1;           // 当前章总页数
+  let _enterAtLastPage = false; // ★ 标记：切章后应落在"末页"（点「上一页」跨章回退时用）
+
+  // ★★ 章节图片模块的"提前声明"★★
+  //   原因：switchChapter() 会调用 prefetchImageList() 来并行预取图片清单，
+  //   而 switchChapter 定义在文件前部。若这些 const 写在文件后部，
+  //   会因 `const` 的暂时性死区（TDZ）在运行时抛 ReferenceError。
+  //   故此处提前声明，具体实现仍在下方图片模块中。
+  let _imgObserver = null;              // IntersectionObserver 单例（保留兼容）
+  const _imgListCache = new Map();      // bid_idx -> Promise<[{name,url,para,w,h}]>（清单缓存）
+  let _imgQueue = [];                   // ★ 图片预热队列（多栏分页下替代懒加载）
+  const _imgLoadingSet = new WeakSet(); // ★ 已发起加载的 img（防重复请求）
+
+  // 取正文元素（分页容器本身就是 .chapter-body）
+  function _pageBody() {
+    return previewContent ? previewContent.querySelector(':scope > .chapter-body') : null;
+  }
+
+  // 计算一栏宽度 = 内容区宽（已扣除 .preview-content 的左右 padding）
+  function _pageBoxWidth() {
+    const el = previewContent;
+    if (!el) return 0;
+    const cs = getComputedStyle(el);
+    const padL = parseFloat(cs.paddingLeft) || 0;
+    const padR = parseFloat(cs.paddingRight) || 0;
+    return Math.max(1, el.clientWidth - padL - padR);
+  }
+
+  // ★★ 章节图片尺寸约束（用户硬要求：不能一张图占满整页）★★
+  //   图片按"栏宽 / 栏高"的固定比例上限来缩放：
+  //     · 宽度 ≤ 栏宽 × IMG_W_RATIO
+  //     · 高度 ≤ 栏高 × IMG_H_RATIO   ← 关键，保证同栏还能容纳正文
+  //   两个上限同时生效时浏览器取更严格的那个，**宽高比不变形**（不裁切、不拉伸）。
+  //   通过 CSS 变量下发，由 CSS 的 max-width / max-height 消费。
+  const IMG_W_RATIO = 0.86;   // 单图最大宽度占栏宽比例
+  const IMG_H_RATIO = 0.44;   // 单图最大高度占栏高比例（≈ 半栏，绝不独占整页）
+
+  function _applyImgSizing() {
+    const body = _pageBody();
+    if (!body) return;
+    const w = _pageBoxWidth();
+    const h = body.clientHeight || 0;
+    if (w > 0) {
+      body.style.setProperty('--ch-img-w', Math.round(w * IMG_W_RATIO) + 'px');
+    }
+    if (h > 0) {
+      body.style.setProperty('--ch-img-h', Math.round(h * IMG_H_RATIO) + 'px');
+    }
+  }
+
+  // ★★ 单张图片尺寸约束（保持原始宽高比）★★
+  //   策略：以"原始尺寸"为基准，等比缩小到 宽上限 W 与 高上限 H 之内
+  //        （取两者中更严格的比例，且 **不放大**）→ 比例绝不变形。
+  //   ★ 为什么必须显式算而不是交给 CSS：
+  //     CSS 的 aspect-ratio 只是"偏好值"，一旦 max-height 命中硬约束就会被打破
+  //     （实测所有图被压成同一尺寸 977×323，与原始 945×709 完全不符）。
+  function _applyBoxToImgImpl(img, w, h) {
+    if (!img) return;
+    const body = previewContent ? previewContent.querySelector('.chapter-body') : null;
+    let maxW = 0, maxH = 0;
+    if (body) {
+      const cs = getComputedStyle(body);
+      maxW = parseFloat(cs.getPropertyValue('--ch-img-w')) || 0;
+      maxH = parseFloat(cs.getPropertyValue('--ch-img-h')) || 0;
+    }
+    if (!maxW) maxW = 520;
+    if (!maxH) maxH = 300;
+    if (w > 0 && h > 0) {
+      const k = Math.min(1, maxW / w, maxH / h);
+      const tw = Math.max(1, Math.round(w * k));
+      img.style.width = tw + 'px';
+      img.style.height = 'auto';
+      img.style.maxWidth = 'none';
+      img.style.maxHeight = 'none';
+      // ★★ 必须清掉 minHeight ★★
+      //   无尺寸信息时 _makeFigure 会设 `minHeight:160px` 作为占位高度；
+      //   若此处不清理，它会**覆盖 height:auto 的等比结果**把图片压扁
+      //   （实测：1417×365 全景图平板下本应 444×114，被撑成 444×160，
+      //    比例 2.78 vs 原始 3.88 → 明显变形）。
+      img.style.minHeight = '';
+    } else {
+      // ★ 拿不到宽高时**只保证"不超上限"**，且**不覆盖**已有内联宽高：
+      //   若此前已按真实尺寸算过（img.style.width 有值），保持不动，
+      //   避免把正确结果降级成"仅 max-width/max-height"（那会导致宽图被压扁）。
+      if (!img.style.width) {
+        img.style.maxWidth = maxW + 'px';
+        img.style.maxHeight = maxH + 'px';
+      }
+    }
+  }
+
+  // ★ 量测总页数
+  //   ★ 必须"先写样式 → 强制同步重排 → 再读尺寸"，否则会读到上一轮的布局结果
+  //     （表现为：首章显示 1/1，翻一页后才变成 1/2 —— 页数晚一拍才对）
+  function _measurePages() {
+    const body = _pageBody();
+    if (!body) { totalPages = 1; return 1; }
+    const w = _pageBoxWidth();
+    // 1) 显式写栏宽/栏间距（不依赖 CSS 的 column-width:100%，避免 padding 干扰）
+    body.style.columnWidth = w + 'px';
+    body.style.columnGap = PAGE_GAP + 'px';
+    body.style.webkitColumnWidth = w + 'px';
+    body.style.webkitColumnGap = PAGE_GAP + 'px';
+    // ★ 1.5) 下发图片尺寸上限（必须在对图片取尺寸前完成，否则首帧会按旧值排版）
+    _applyImgSizing();
+    // 2) ★ 强制同步重排（读 offsetHeight 会 flush 布局），确保下面的 scrollWidth 是新的
+    void body.offsetHeight;
+    const sw = body.scrollWidth;
+    const step = w + PAGE_GAP;
+    let n = step > 0 ? Math.round((sw + PAGE_GAP) / step) : 1;
+    if (!isFinite(n) || n < 1) n = 1;
+    totalPages = n;
+    return n;
+  }
+
+  // 应用页位移（无动画）+ 刷新底栏
+  function _renderPage() {
+    const body = _pageBody();
+    if (!body) return;
+    if (currentPage < 0) currentPage = 0;
+    if (currentPage > totalPages - 1) currentPage = totalPages - 1;
+    const w = _pageBoxWidth();
+    const step = w + PAGE_GAP;
+    // 无 transition → 瞬时切换（用户要求移除平滑滚动）
+    body.style.transform = 'translateX(' + (-currentPage * step) + 'px)';
+    _syncPageIndicator();
+    _updatePageButtons();
+    // ★ 翻页后：把"新进入当前栏"的图片提到最前加载（已在预热队列的复用）
+    //   用 rAF 延后一帧，等 transform 生效后再测可见性。
+    if (typeof _boostVisibleImages === 'function') {
+      requestAnimationFrame(function () { _boostVisibleImages(); });
+    }
+  }
+
+  // 重置到第 1 页并重新量测（每次渲染新正文后调用）
+  //   atLast=true 时（跨章回退）落在末页
+  function _resetPaging(atLast) {
+    const body = _pageBody();
+    if (!body) { totalPages = 1; currentPage = 0; return; }
+    _measurePages();
+    currentPage = atLast ? Math.max(0, totalPages - 1) : 0;
+    _renderPage();
+    // ★ 二次校准：字体/布局可能在本帧之后才完全稳定（自定义字体、首次排版等），
+    //   下一帧再量测一次；仅当页数变化时才重绘，避免无谓跳动。
+    requestAnimationFrame(function () {
+      const b2 = _pageBody();
+      if (b2 !== body) return;              // 期间已重新渲染 → 放弃
+      const before = totalPages;
+      _measurePages();
+      if (totalPages !== before) {
+        if (currentPage > totalPages - 1) currentPage = Math.max(0, totalPages - 1);
+        _renderPage();
+      }
+    });
+  }
+
+  // 底栏中间指示器：只显示「本页 / 总页」（用户要求）
+  function _syncPageIndicator() {
+    if (previewNavIndicator) {
+      previewNavIndicator.textContent = (currentPage + 1) + ' / ' + Math.max(1, totalPages);
+    }
+  }
+
+  // ★ 翻页（含章间双向连读）
+  //   next 且已在末页 → 进入下一章第 1 页
+  //   prev 且已在首页 → 退回上一章末页（用户明确要求）
+  function pageScroll(dir) {
+    if (currentChapterIdx < 0) return;
+    if (dir > 0) {
+      if (currentPage < totalPages - 1) {
+        currentPage++;
+        _renderPage();
+      } else if (currentChapterIdx < currentChapters.length - 1) {
+        _enterAtLastPage = false;          // 下一章从第 1 页开始
+        switchChapter(currentChapterIdx + 1);
+      }
+    } else {
+      if (currentPage > 0) {
+        currentPage--;
+        _renderPage();
+      } else if (currentChapterIdx > 0) {
+        _enterAtLastPage = true;           // ★ 上一章落末页
+        switchChapter(currentChapterIdx - 1);
+      }
+    }
+  }
+
+  // 依据「章内页边界」+「是否还有相邻章」同步按钮可用状态
+  function _updatePageButtons() {
+    if (currentChapterIdx < 0) {
+      if (previewPrevBtn) previewPrevBtn.disabled = true;
+      if (previewNextBtn) previewNextBtn.disabled = true;
+      return;
+    }
+    const hasPrevCh = currentChapterIdx > 0;
+    const hasNextCh = currentChapterIdx < currentChapters.length - 1;
+    if (previewPrevBtn) previewPrevBtn.disabled = (currentPage <= 0 && !hasPrevCh);
+    if (previewNextBtn) previewNextBtn.disabled = (currentPage >= totalPages - 1 && !hasNextCh);
+  }
+
+  async function switchChapter(idx) {
+    if (idx === currentChapterIdx) return;
+    currentChapterIdx = idx;
+    updateTocActive();
+    scrollTocToActive();
+    updateNavButtons();
+    // ★ 速度优化：立刻并行发起本章图片清单请求（与下面正文请求同时飞），
+    //   这样正文渲染完调用 _injectChapterImages 时清单多半已就绪 → 图片立即进入加载队列。
+    prefetchImageList(currentBookId, idx);
+    // 立即显示占位
+    const ch = currentChapters[idx];
+    previewContent.innerHTML = '<div class="chapter-body"><h2 class="chapter-content-title">' + escapeHTML(ch.title || '') + '</h2><div class="chapter-loading" style="padding:20px"><span class="spinner-dot"></span><span class="spinner-dot"></span><span class="spinner-dot"></span></div></div>';
+    _resetPaging(_enterAtLastPage);   // ★ 跨章回退时先落在末页（正文渲染后仍会保持）
+    await loadChapterContent(idx);
+  }
+
+  // 请求单章内容（含重试, 支持 AbortSignal 中断旧请求）
+  //   ★★ 硬约束（第二道防线）：reqProxyUrl === '' 代表"官网直连"。
+  //      只要调用方试图用直连去取 **索引 >= PROXY_MIN_IDX** 的章节，此处一律**拒绝执行**，
+  //      直接返回 null → 由调用方转入本地代理链路。
+  //      这样即便未来某处新增了越界调用点，也**不可能**把直连的残缺试读内容写进缓存。
+  //   ★ itemId 与索引的对应关系由调用方通过 _registerChapterIdx 登记（见下方 _idxOfId）。
+  async function fetchOneChapter(itemId, reqProxyUrl, retries = 1, signal = null) {
+    const _isDirect = (reqProxyUrl === '' || reqProxyUrl == null);
+    if (_isDirect) {
+      const _ci = _idxOfId(itemId);
+      if (_ci !== -1 && _ci >= PROXY_MIN_IDX) {
+        // 越界直连：拒绝。调用方应走本地代理（local-chapters?local_only=0）
+        console.warn('[novel] 已拦截越界官网直连: idx=' + _ci + '（>= ' + PROXY_MIN_IDX +
+                     ' 必须走本地代理），item_id=' + itemId);
+        return null;
+      }
+    }
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      // 若已被中断则立即停止
+      if (signal && signal.aborted) return null;
+      try {
+        const resp = await fetch(API_BASE + '/proxy-content', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ proxy_url: reqProxyUrl, item_id: itemId }),
+          signal: signal
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data.content) {
+            // ★ 直连残缺自检：直连返回的若明显是试读片段，判定失败（不返回、不缓存），
+            //   交由调用方走本地代理，避免"一句话正文"覆盖正确内容。
+            if (_isDirect && String(data.content).trim().length < DIRECT_MIN_CONTENT_LEN) {
+              console.warn('[novel] 官网直连返回疑似试读片段（' +
+                           String(data.content).trim().length + ' 字），已丢弃并转本地代理');
+              return null;
+            }
+            return data;
+          }
+        }
+        if (attempt < retries) await new Promise(r => setTimeout(r, 500));
+      } catch(e) {
+        if (attempt < retries) await new Promise(r => setTimeout(r, 800));
+      }
+    }
+    return null;
+  }
+
+  // ★ itemId → 章节索引 的反查表（供 fetchOneChapter 做越界直连拦截）。
+  //   每次切换书籍/目录时重建；同一 itemId 可能对应多本缓存，故按"当前书"登记。
+  let _idToIdx = new Map();
+  function _registerChapterIdx() {
+    _idToIdx = new Map();
+    for (let i = 0; i < currentChapters.length; i++) {
+      const _id = currentChapters[i] && currentChapters[i].id;
+      if (_id && !_idToIdx.has(String(_id))) _idToIdx.set(String(_id), i);
+    }
+  }
+  function _idxOfId(itemId) {
+    if (itemId == null) return -1;
+    const v = _idToIdx.get(String(itemId));
+    return (v === undefined) ? -1 : v;
+  }
+
+  // 代理并发限流器：最多 2 个代理请求同时进行，超出的排队
+  async function _rateLimitedFetch(itemId, proxyUrl, retries, signal) {
+    while (_proxyQueue >= 2) {
+      await new Promise(r => setTimeout(r, 200));
+      if (signal && signal.aborted) return null;
+    }
+    _proxyQueue++;
+    try {
+      return await fetchOneChapter(itemId, proxyUrl, retries, signal);
+    } finally {
+      _proxyQueue--;
+    }
+  }
+
+  async function loadChapterContent(idx) {
+    const ch = currentChapters[idx];
+    if (!ch) return;
+
+    // 递增加载代数 —— 所有旧请求的回调只要代数不匹配即丢弃
+    const myGen = ++_loadGeneration;
+
+    // 缓存命中：直接渲染（缓存恒为非空正文；空正文绝不入缓存，避免"空内容被缓存后永不重试"）
+    const cacheKey = currentBookId + '_' + idx;
+    const cachedHtml = chapterCache.get(cacheKey);
+    if (cachedHtml) {
+      if (_loadGeneration !== myGen) return;
+      renderChapterContent(cachedHtml, ch);
+      return;
+    }
+
+    if (!ch.id) {
+      if (_loadGeneration !== myGen) return;
+      previewContent.innerHTML = '<div class="chapter-body"><h2 class="chapter-content-title">' + escapeHTML(ch.title || '') + '</h2><p style="color:var(--muted);text-align:center">暂无章节ID</p></div>';
+      return;
+    }
+
+    // ══════════════════════════════════════════════════════════════════
+    // ★★ 下载库预览专用：**全程只读本地**（不区分前10章/后段）★★
+    //   下载库的书本地已有全部数据，无需也不应联网：官网直连对本地 epub 无意义，
+    //   且会因缺少 proxy_url 返回 400，导致正文长期卡在"正文加载中..."。
+    //   统一走 local-chapters?local_only=1（与目录同源，毫秒级命中）。
+    // ══════════════════════════════════════════════════════════════════
+    if (_previewLocalOnly) {
+      // 注意：此分支位于 _activeAbort/signal 初始化之前，**不可引用 signal**（会触发 TDZ 报错）。
+      // 本地读取极快，无需中断控制。
+      // ★ 普适策略：先取"当前章 ±3"的邻近窗口（一次请求覆盖预读）；
+      //   若当前章仍未命中，再**全书范围**补取一次（应对索引与内容不完全对齐的书）。
+      const _tryLocal = async (s, e) => {
+        const url = API_BASE + '/local-chapters?book_id=' + encodeURIComponent(currentBookId) +
+                    '&start=' + s + '&end=' + e + '&local_only=1';
+        try {
+          const resp = await fetch(url);
+          if (_loadGeneration !== myGen) return null;
+          if (!resp.ok) return null;
+          const data = await resp.json();
+          if (_loadGeneration !== myGen) return null;
+          (data.chapters || []).forEach((c, i) => {
+            const ci = s + i;
+            if (c && c.content && String(c.content).trim()) {
+              chapterCache.set(currentBookId + '_' + ci, formatChapterContent(c.content));
+            }
+          });
+          return chapterCache.get(cacheKey) || '';
+        } catch (err) {
+          return null;
+        }
+      };
+
+      const minIdx = Math.max(0, idx - 3);
+      const maxIdx = Math.min(currentChapters.length - 1, idx + 3);
+      let hit = await _tryLocal(minIdx, maxIdx);
+      if (_loadGeneration !== myGen) return;
+      if (hit && hit.trim()) {
+        renderChapterContent(hit, ch);
+        return;
+      }
+      // ★ 兜底：再取一次"当前章 ±5"窗口（后端已按章节序号精确定位，无需整段重取）。
+      //   注：后端单次请求有 200 章上限，故这里不做全书拉取，只扩大邻域窗口。
+      hit = await _tryLocal(Math.max(0, idx - 5), Math.min(currentChapters.length - 1, idx + 5));
+      if (_loadGeneration !== myGen) return;
+      if (hit && hit.trim()) {
+        renderChapterContent(hit, ch);
+        return;
+      }
+
+      // ══════════════════════════════════════════════════════════════════
+      // ★★ 本地零命中 → **自动联网兜底**（修复"点击重试"死循环）★★
+      //
+      //  问题：此前这里只渲染一个"点击重试"按钮，但重试仍回到本分支
+      //       （_previewLocalOnly=true → 只读本地 → 依然无数据）→ **永远卡死**。
+      //       实测：资本论（6975087905651821576）本地零产物，目录来自 API 缓存，
+      //       正文永远加载不出来。
+      //
+      //  修复：本地确实没有正文时，**自动降级为在线加载**，让用户能正常阅读。
+      //       仍在下载库里的书不受影响（本地命中即返回，根本走不到这里）。
+      //
+      //  ★ 为什么降级是安全的：
+      //    · 若该书确实是"下载库书籍"，其本地数据必然存在 → 前两级就命中了；
+      //    · 能走到这里，说明本地**确实没有**该章数据（书不在库 / 只下载了部分章）；
+      //    · 降级走的是既有的在线链路（前段官网直连 / 后段本地代理取完整正文），
+      //      与"搜索详情页预览"完全一致，不会产生新的数据污染。
+      // ══════════════════════════════════════════════════════════════════
+      // 显示加载动画（用户可见的"正在取回正文"反馈）
+      previewContent.innerHTML = '<div class="chapter-body"><h2 class="chapter-content-title">'
+        + escapeHTML(ch.title || '') + '</h2>'
+        + '<div class="chapter-loading" style="padding:20px"><span class="spinner-dot"></span>'
+        + '<span class="spinner-dot"></span><span class="spinner-dot"></span></div></div>';
+      _resetPaging(false);
+
+      // ★★ 防递归 ★★
+      //   兜底会调用 loadChapterContent → 走在线链路；若在线链路也失败，
+      //   有可能再次回到这里。用 _localFallbackFor 记录"本章已兜底过"，
+      //   第二次进来直接给明确提示，**绝不无限递归**。
+      if (_localFallbackFor === idx) {
+        previewContent.innerHTML = '<div class="chapter-body"><h2 class="chapter-content-title">'
+          + escapeHTML(ch.title || '') + '</h2>'
+          + '<div style="text-align:center;color:var(--muted);padding:40px 20px;font-size:.84rem;line-height:1.8">'
+          + '该章正文暂时无法获取<br>'
+          + '<span style="font-size:.76rem;opacity:.75">本地无缓存，在线获取也未成功，请稍后重试</span>'
+          + '</div></div>';
+        return;
+      }
+
+      // ★ 关键：临时关闭"只读本地"，复用下方完整的在线加载逻辑。
+      //   用 try/finally 保证无论如何都恢复，避免污染后续章节。
+      //
+      //   ★★ 注意 gen 的陷阱 ★★
+      //     loadChapterContent 进入时会 `++_loadGeneration`，所以递归调用后
+      //     本函数的 myGen 已过期 —— 不能用 `_loadGeneration === myGen` 判断恢复，
+      //     否则 _previewLocalOnly 会永远停在 false（下载库预览退化为联网模式）。
+      _localFallbackFor = idx;
+      _previewLocalOnly = false;
+      try {
+        await loadChapterContent(idx);
+      } finally {
+        // 兜底结束 → 恢复"只读本地"（下一章仍优先走本地，秒开）
+        _previewLocalOnly = true;
+        _localFallbackFor = -1;
+      }
+      return;
+    }
+
+    // 中断上一次的请求（快速切章时释放网络资源）
+    if (_activeAbort) { _activeAbort.abort(); _activeAbort = null; }
+    _activeAbort = new AbortController();
+    const signal = _activeAbort.signal;
+
+    // 构建目标章节列表：当前章 ±2，共5章
+    const targetIndices = [];
+    for (let offset = -2; offset <= 2; offset++) {
+      const ni = idx + offset;
+      if (ni >= 0 && ni < currentChapters.length) targetIndices.push(ni);
+    }
+
+    // ══════════════════════════════════════════════════════════════════
+    //  ★★ 章节加载分区规则（硬约束，务必遵守）★★
+    //  【前 10 章 · 索引 0-9】优先使用「官网直连」获取正文（速度快）。
+    //      预加载严禁越界到第 10 章之后 —— 官网 /page/{id} 页面的
+    //      __INITIAL_STATE__ 只暴露前 10 章数据，越界抓取只会得到
+    //      残缺/错位内容，必须交由本地代理处理。
+    //  【第 10 章及之后 · 索引 >=10】一律使用「本地代理」（番茄下载器），
+    //      与代理开关状态无关，且【绝不回退官网直连】。
+    // ══════════════════════════════════════════════════════════════════
+
+    // 分支 A：后段（索引 >= PROXY_MIN_IDX，即第 10 章起）
+    //  ★★ 在线预览（书不在下载库）与本地补下载必须严格区分 ★★
+    //    · _previewLocalOnly=false 且书不在下载库 → **在线完整预览**：
+    //      走 /preview-chapter（后端用**本地番茄下载器**取完整正文，读完自动清理，
+    //      **不把书留在下载库**）。★ 绝不用官网直连 —— 后段直连只有 ~130 字试读片段。
+    //    · 书在下载库 → 本地读取 + 后台补下载（原逻辑）。
+    const _onlineOnly = !_previewLocalOnly && !_localAvailCache.get(currentBookId);
+    if (idx >= PROXY_MIN_IDX && _onlineOnly) {
+      const ck = currentBookId + '_' + idx;
+      if (chapterCache.has(ck)) {
+        if (_loadGeneration === myGen) renderChapterContent(chapterCache.get(ck), ch);
+        return;
+      }
+      // ★ 后端本地代理取完整正文（不污染下载库）：给足 45s 预算（番茄单 worker 需排队 + 抓取）
+      const _pc = await fetchPreviewChapter(currentBookId, idx, signal, 45000);
+      if (_loadGeneration !== myGen) return;
+      if (_pc && _pc.content) {
+        const html = formatChapterContent(_pc.content);
+        chapterCache.set(ck, html);
+        renderChapterContent(html, ch);
+        // ★ 后台预取邻近章节（±2），让翻页秒开
+        prefetchOnlineNearby(idx, myGen);
+      } else {
+        showChapterLoadFailed(idx);
+      }
+      return;
+    }
+
+    // 分支 A2：后段（索引 >= PROXY_MIN_IDX）且书已在下载库 → 本地读取 + 后台补下载
+    if (idx >= PROXY_MIN_IDX) {
+      // 预加载范围：当前章 ±4，下界不低于 PROXY_MIN_IDX（后段不碰直连）
+      let minIdx = Math.max(PROXY_MIN_IDX, idx - 4);
+      let maxIdx = Math.min(currentChapters.length - 1, idx + 4);
+      const needIdx = [];
+      for (let ni = minIdx; ni <= maxIdx; ni++) {
+        const tkey = currentBookId + '_' + ni;
+        if (!chapterCache.has(tkey) && currentChapters[ni] && currentChapters[ni].id) needIdx.push(ni);
+      }
+      if (needIdx.length > 0) {
+        const reqMin = Math.min(...needIdx);
+        const reqMax = Math.max(...needIdx);
+        const ck = currentBookId + '_' + idx;
+        // ★ 第一级：本地快速读取（local_only=1，已下载书毫秒级命中）
+        const url = API_BASE + '/local-chapters?book_id=' + encodeURIComponent(currentBookId) +
+                    '&start=' + reqMin + '&end=' + reqMax + '&local_only=1';
+        try {
+          const resp = await fetch(url, { signal });
+          if (resp.ok) {
+            const data = await resp.json();
+            if (_loadGeneration !== myGen) { if (_activeAbort) { _activeAbort = null; } return; }
+            const chapters = data.chapters || [];
+            chapters.forEach((c, i) => {
+              const ci = reqMin + i;
+              // 仅缓存有正文的章节；空章节留给 retryLocalChapter 后台拉取（不缓存空）
+              if (ci <= currentChapters.length - 1 && c && c.content && c.content.trim()) {
+                chapterCache.set(currentBookId + '_' + ci,
+                  formatChapterContent(c.content));
+              }
+            });
+            const cachedHtml = chapterCache.get(ck);
+            if (cachedHtml && cachedHtml.trim()) {
+              // ★ 本地命中：秒渲染 + 后台静默预下载附近（local_only=0 触发番茄拉取）
+              if (_loadGeneration === myGen) renderChapterContent(cachedHtml, ch);
+              prefetchLocalNearby(currentBookId, reqMin, reqMax, myGen);
+              return;
+            }
+            // ★ 本地空：单章走番茄本地代理拉取（防风控），带 signal 以便切章时中止；失败由 retry 内部兜底渲染
+            retryLocalChapter(idx, myGen, ch, ck, signal);
+            prefetchLocalNearby(currentBookId, reqMin, reqMax, myGen);
+            return;
+          }
+        } catch (e) {
+          if (_loadGeneration !== myGen) return;  // 快速切章导致的中断：静默退出
+          // 其他错误：落入下方"本地代理未命中 → 直连回退"路径
+        }
+      }
+      // 本地代理未命中（请求失败等）
+      if (chapterCache.has(cacheKey)) {
+        if (_loadGeneration !== myGen) return;
+        renderChapterContent(chapterCache.get(cacheKey), ch);
+        return;
+      }
+      // ★ 后段（>=10）绝不回退官网直连：直连只有前 10 章数据，会渲染出残缺内容。
+      //    改为再试一次本地代理（local_only=0 触发番茄下载），仍失败则给明确提示。
+      retryLocalChapter(idx, myGen, ch, cacheKey, signal);
+      prefetchLocalNearby(currentBookId, Math.max(PROXY_MIN_IDX, idx - 4),
+                          Math.min(currentChapters.length - 1, idx + 4), myGen);
+      return;
+    }
+
+    // ══ 分支 B：前段（索引 0 ~ DIRECT_MAX_IDX）══
+    //  当前章正文优先「官网直连」；预加载严格限制在该范围内，绝不越界抓后段。
+    //  仅当用户显式选择了「非本地」的普通代理时，前段才走普通代理。
+    const usePlainProxyForHead = proxyEnabled && proxyUrl && proxyUrl !== 'local';
+    if (!usePlainProxyForHead) {
+      // ── B1：官网直连（前段首选）──
+      const data = await fetchOneChapter(ch.id, '', 1, signal);
+      if (_loadGeneration !== myGen) return;
+      if (data && data.content) {
+        const html = formatChapterContent(data.content);
+        chapterCache.set(cacheKey, html);
+        renderChapterContent(html, ch);
+      } else {
+        // 官网直连失败 → 本地代理兜底（本地可能有已下载内容，或由番茄补齐）
+        retryLocalChapter(idx, myGen, ch, cacheKey, signal);
+      }
+      // 后台预加载邻近章节：★ 严格钳制在 [0, DIRECT_MAX_IDX]，绝不触碰本地代理区
+      targetIndices
+        .filter(ti => ti <= DIRECT_MAX_IDX && ti !== idx)
+        .forEach(ti => {
+          const tkey = currentBookId + '_' + ti;
+          if (chapterCache.has(tkey)) return;
+          const tch = currentChapters[ti];
+          if (!tch || !tch.id) return;
+          fetchOneChapter(tch.id, '', 0).then(d2 => {
+            if (_loadGeneration !== myGen) return;
+            if (d2 && d2.content) {
+              chapterCache.set(currentBookId + '_' + ti, formatChapterContent(d2.content));
+            }
+          }).catch(() => {});
+        });
+      return;
+    }
+    // else：用户选了普通代理 → 落到下方 proxyItems 批量逻辑（已钳制在前段）
+
+    // 走到此处 ⇒ 当前章 ∈ [0, DIRECT_MAX_IDX] 且用户显式选择了普通代理（本地代理/后段均已提前 return）
+    // ★ 严格钳制：仅收集前段的临近章节，绝不把本地代理区交给普通代理或直连
+    const proxyItems = [];   // {idx, id}
+    for (const ti of targetIndices) {
+      if (ti > DIRECT_MAX_IDX) continue;           // 本地代理区绝不在此处理
+      const tkey = currentBookId + '_' + ti;
+      if (chapterCache.has(tkey)) continue;
+      const tch = currentChapters[ti];
+      if (!tch || !tch.id) continue;
+      proxyItems.push({ idx: ti, id: tch.id });
+    }
+
+    // ★★ 加载顺序优化（用户诉求："优先加载当前章节，后台预加载附近章节"）★★
+    //   原实现 `await batchPromise` 会**先等整批邻近章节下载完**才去取当前章，
+    //   当前章因此被排在其他章节之后，切章体感明显变慢。
+    //   现改为：
+    //     ① 立即发起「当前章」请求（若它已在 proxyItems 中，只发它自己，绝不并发整批）；
+    //     ② 邻近章节的批量请求**并行发出但不 await**，作为后台预取；
+    //     ③ 当前章先渲染，预取结果稍后静默补进缓存（供后续翻页秒开）。
+    const _curInBatch = proxyItems.some(it => it.idx === idx);
+    const _bgItems = proxyItems.filter(it => it.idx !== idx);   // 后台只预取"非当前章"
+
+    // ── ② 后台预取邻近章节（不阻塞当前章）──
+    if (_bgItems.length > 0) {
+      fetch(API_BASE + '/proxy-batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          proxy_url: proxyUrl,
+          items: _bgItems.map(item => ({ item_id: item.id, idx: item.idx }))
+        }),
+        signal
+      }).then(r => r.json()).then(data => {
+        if (_loadGeneration !== myGen) return;
+        const results = data.results || {};
+        for (const [rIdx, content] of Object.entries(results)) {
+          const rch = currentChapters[parseInt(rIdx)];
+          if (rch) {
+            chapterCache.set(currentBookId + '_' + rIdx,
+              formatChapterContent(content));
+          }
+        }
+      }).catch(e => {
+        // AbortError 静默丢弃
+      });
+    }
+
+    // ── ① 当前章优先加载（普通代理路径）──
+    if (!chapterCache.has(cacheKey) && _curInBatch) {
+      // 当前章单独用 /proxy-content 直取（比整批 batch 更快返回）
+      const d = await fetchOneChapter(ch.id, proxyUrl, 1, signal);
+      if (_loadGeneration !== myGen) return;
+      if (d && d.content) {
+        chapterCache.set(cacheKey, formatChapterContent(d.content));
+      }
+    }
+    if (_loadGeneration !== myGen) return;
+    if (chapterCache.has(cacheKey)) {
+      renderChapterContent(chapterCache.get(cacheKey), ch);
+    } else {
+      // 普通代理失败 → 官网直连兜底（仅前段可用；后段已在上面 return）
+      const data = await fetchOneChapter(ch.id, '', 1, signal);
+      if (_loadGeneration !== myGen) return;
+      if (data && data.content) {
+        const html = formatChapterContent(data.content);
+        chapterCache.set(cacheKey, html);
+        renderChapterContent(html, ch);
+      } else {
+        showChapterLoadFailed(idx);   // 两种方式均失败 → 明确提示而非无限转圈
+      }
+    }
+  }
+
+  function formatChapterContent(content) {
+    // 仅输出纯段落（无 h2 标题），标题由 renderChapterContent 统一从 ch.title 注入（避免与内容里可能的 h1 标题重复）
+    if (!content) return '';
+    const paragraphs = content.split(/\n+/).filter(p => p.trim());
+    return paragraphs.map(p => '<p>' + escapeHTML(p.trim()) + '</p>').join('');
+  }
+
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  // 带外部 signal + 独立超时的 fetch：任一触发均取消请求（超时抛出，由调用方兜底）
+  async function fetchWithTimeout(url, opts, ms) {
+    const ctrl = new AbortController();
+    const src = opts && opts.signal;
+    const onAbort = () => ctrl.abort();
+    if (src) {
+      if (src.aborted) { ctrl.abort(); }
+      else { src.addEventListener('abort', onAbort, { once: true }); }
+    }
+    const timer = setTimeout(() => ctrl.abort(), ms);
+    try {
+      return await fetch(url, Object.assign({}, opts, { signal: ctrl.signal }));
+    } finally {
+      clearTimeout(timer);
+      if (src) src.removeEventListener('abort', onAbort);
+    }
+  }
+
+  // ★ 在线预览后段单章：走后端 /preview-chapter（本地代理取**完整正文**，读完自动清理）
+  //   仅用于"搜索书 → 详情页 → 预览"且该书**不在**下载库的场景（索引 >= PROXY_MIN_IDX）。
+  //   ★ 与 fetchOnlineChapter 的区别：后者走官网 reader 页，后段只有 ~130 字试读片段（不可用）。
+  //   返回 {content, title, available}；超时/失败返回 null，由调用方提示重试。
+  async function fetchPreviewChapter(bookId, idx, signal, ms) {
+    if (!bookId || idx < 0) return null;
+    const url = API_BASE + '/preview-chapter?book_id=' + encodeURIComponent(bookId) + '&idx=' + idx;
+    try {
+      const resp = await fetchWithTimeout(url, { signal }, ms || 45000);
+      if (!resp.ok) return null;
+      const d = await resp.json();
+      // ★ 登记该书：关闭预览时通知后端回收临时数据（不污染下载库）
+      _markPreviewTmpBook(bookId);
+      if (d && d.available && d.content) return d;
+      return d || null;
+    } catch (e) {
+      return null;   // 超时或切章中断
+    }
+  }
+
+  // ★ 在线预览后段·后台预取邻近章节（索引 >= PROXY_MIN_IDX）
+  //   用户诉求："优先加载当前章节，后台预加载当前章节附近章节"。
+  //   ★ 只预取"下一章 + 上一章"共 2 章：
+  //     · 番茄下载器是**单 worker 串行**，预取越多、当前章排队越久；
+  //     · 阅读行为上，翻页最可能去的就是相邻章，2 章已覆盖绝大多数场景；
+  //     · 后端对同一本书做了串行化 + 缓存，这两个请求会依次复用已下载内容，开销很小。
+  //   ★ 严格钳制在后段，绝不碰前段（前段由官网直连负责）。
+  async function prefetchOnlineNearby(idx, gen) {
+    if (_previewLocalOnly) return;
+    if (_localAvailCache.get(currentBookId)) return;   // 书在下载库 → 走本地补下载链路
+    const targets = [];
+    for (const offset of [1, -1]) {
+      const ni = idx + offset;
+      if (ni < PROXY_MIN_IDX || ni >= currentChapters.length) continue;  // 前段由官网直连负责
+      if (chapterCache.has(currentBookId + '_' + ni)) continue;          // 已有缓存 → 跳过
+      targets.push(ni);
+    }
+    if (!targets.length) return;
+    // 串行（避免同时排队扰乱番茄单 worker），拿不到就静默跳过，绝不影响当前章阅读
+    for (const ni of targets) {
+      if (gen !== _loadGeneration) return;                               // 已切章 → 停止预取
+      try {
+        const d = await fetchPreviewChapter(currentBookId, ni, null, 45000);
+        if (gen !== _loadGeneration) return;
+        if (d && d.content) {
+          chapterCache.set(currentBookId + '_' + ni, formatChapterContent(d.content));
+        }
+      } catch (e) { /* 静默 */ }
+    }
+  }
+
+  // 章节加载失败/超时兜底：渲染明确提示 + 可点击重试（杜绝 spinner/空白永久停留）
+  function showChapterLoadFailed(idx) {
+    if (idx !== currentChapterIdx) return;   // 仅当前章需要渲染
+    const ch = currentChapters[idx] || {};
+    const title = ch.title || ('第' + (idx + 1) + '章');
+    previewContent.innerHTML =
+      '<div class="chapter-body"><h2 class="chapter-content-title">' + escapeHTML(title) + '</h2>' +
+      '<div style="text-align:center;padding:60px 20px">' +
+      '<button type="button" data-retry-chapter style="padding:8px 24px;background:rgba(0,229,255,.12);color:var(--accent);border:1px solid rgba(0,229,255,.3);border-radius:var(--radius);cursor:pointer;font-size:.8rem;font-family:inherit">点击重试</button>' +
+      '</div></div>';
+    _resetPaging(false);
+  }
+
+  // ★ 后台静默预下载附近章节（local_only=0 触发番茄拉取，不阻塞当前章渲染）
+  //   gen 代数守卫：快速切章后不再发起新的服务端下载任务（避免番茄单 worker 排队堆积）
+  //   ★★ 性能约束：番茄下载器是**单 worker 串行**，一次预取过大范围会让"当前章"排在队尾。
+  //      因此这里把范围收窄到 ±2（原 ±4），且做全局去重，避免连续切章反复排队。
+  const _prefetchInflight = {};
+  function prefetchLocalNearby(bookId, minIdx, maxIdx, gen) {
+    try {
+      if (gen !== undefined && gen !== _loadGeneration) return;
+      // ★ 保险：本地代理预取仅服务本地代理区（索引 >= PROXY_MIN_IDX），
+      //   前段（<= DIRECT_MAX_IDX）由官网直连负责，绝不越界。
+      minIdx = Math.max(PROXY_MIN_IDX, minIdx);
+      // ★ 收窄范围：最多 ±2 章（减少番茄串行队列长度，让当前章更快轮到）
+      if (maxIdx - minIdx > 4) {
+        const center = Math.round((minIdx + maxIdx) / 2);
+        minIdx = Math.max(PROXY_MIN_IDX, center - 2);
+        maxIdx = center + 2;
+      }
+      if (maxIdx < minIdx) return;
+      const pkey = bookId + ':' + minIdx + '-' + maxIdx;
+      if (_prefetchInflight[pkey]) return;      // 同范围已有请求在飞 → 去重
+      _prefetchInflight[pkey] = true;
+      fetch(API_BASE + '/local-chapters?book_id=' + encodeURIComponent(bookId) +
+            '&start=' + minIdx + '&end=' + maxIdx + '&local_only=0')
+        .then(r => r.json()).then(d => {
+          (d.chapters || []).forEach((c, i) => {
+            const ci = minIdx + i;
+            if (c && c.content && c.content.trim() && ci >= 0 && ci <= currentChapters.length - 1) {
+              const k = bookId + '_' + ci;
+              if (!chapterCache.has(k)) chapterCache.set(k, formatChapterContent(c.content));
+            }
+          });
+          // ★ 预取成功后，若当前章仍缺正文 → 立即补渲染（用户不必手动重试）
+          const ck = currentBookId + '_' + currentChapterIdx;
+          if (gen === _loadGeneration && !chapterCache.has(ck)) {
+            const c2 = chapterCache.get(ck);
+            if (c2) renderChapterContent(c2, currentChapters[currentChapterIdx] || {});
+          }
+        }).catch(() => {}).finally(() => { delete _prefetchInflight[pkey]; });
+    } catch (e) {}
+  }
+
+  // ★ 单章本地代理拉取（local_only=0 触发番茄下载），用于"本地空"章节：
+  //   带切章 signal + 单次/总体超时 + 并发去重 + 失败兜底渲染，绝不无限转圈
+  //   ★★ 性能改造（解决"第10章后加载缓慢/失败"）：
+  //      · 打开即渲染加载动画占位，避免长时间空白造成"卡死"错觉
+  //      · 首次请求快速超时 —— 后端非阻塞触发下载，会立即返回本地已有内容
+  //      · 未命中则短轮询补齐：拿到内容立刻渲染，无需用户等待/重试
+  //      · ★ 总体预算 3s：超时即提示重试，不再让用户空等 15~20 秒
+  const _retryBusy = {};   // "bookId_idx" -> true 并发去重
+  async function retryLocalChapter(idx, gen, ch, ck, signal) {
+    const busyKey = currentBookId + '_' + idx;
+    if (_retryBusy[busyKey]) return;          // 已有同类任务在跑（快速切回时避免重复触发下载）
+    _retryBusy[busyKey] = true;
+    // ★ 立即给出可见反馈（后台下载期间用户知道正在处理，而非空白）
+    if (gen === _loadGeneration) showChapterLoading(idx, ch);
+    const deadline = Date.now() + 3000;       // ★ 单章总体 3s 预算（原 15s，用户要求快进快出）
+    try {
+      for (let attempt = 0; attempt < 3 && Date.now() < deadline; attempt++) {
+        if (attempt > 0) await sleep(600);
+        if (gen !== _loadGeneration) return;  // 用户已切章
+        const got = chapterCache.get(ck);
+        if (got) { renderChapterContent(got, ch); return; }   // 已被预取填充
+        try {
+          // ★ 每轮 1.5s 超时（后端非阻塞，正常应毫秒~1s 返回本地内容）
+          const perTry = 1500;
+          const url = API_BASE + '/local-chapters?book_id=' + encodeURIComponent(currentBookId) +
+                      '&start=' + idx + '&end=' + (idx + 1) + '&local_only=0';
+          const resp = await fetchWithTimeout(url, { signal }, perTry);
+          const data = await resp.json();
+          const nc = (data.chapters || [])[0];
+          if (nc && nc.content) {
+            const html = formatChapterContent(nc.content);
+            chapterCache.set(ck, html);
+            if (gen === _loadGeneration) renderChapterContent(html, ch);
+            return;
+          }
+        } catch (e) { /* 切章中断或超时，进入下一次循环判断 */ }
+      }
+    } finally {
+      delete _retryBusy[busyKey];
+    }
+    // 预算耗尽仍无内容 → 明确兜底提示（可点击重试），不再空白/转圈
+    if (gen === _loadGeneration && !chapterCache.get(ck)) {
+      showChapterLoadFailed(idx);
+    }
+  }
+
+  // ★ 加载中占位：**仅保留跳动动画，不显示任何文字**（用户要求精简提示）
+  function showChapterLoading(idx, ch, text) {
+    if (idx !== currentChapterIdx) return;
+    const title = (ch && ch.title) || ('第' + (idx + 1) + '章');
+    previewContent.innerHTML =
+      '<div class="chapter-body"><h2 class="chapter-content-title">' + escapeHTML(title) + '</h2>' +
+      '<div class="chapter-loading" style="padding:60px 20px">' +
+      '<span class="spinner-dot"></span><span class="spinner-dot"></span><span class="spinner-dot"></span></div></div>';
+    _resetPaging(false);
+  }
+
+  function renderChapterContent(contentHtml, ch) {
+    const titleHtml = '<h2 class="chapter-content-title">' + escapeHTML(ch.title || '') + '</h2>';
+    // ★ 通用：图片页/无文字页占位（后端在清洗后无文字但含 <img> 时统一回该标记），
+    //   渲染成友好的提示块，避免出现"一片空白"被误认为加载失败。
+    let bodyHtml = contentHtml || '';
+    if (/［本节为图片内容］/.test(bodyHtml)) {
+      // ★ 后端判定"剥离标题后无文字、但原始内容含 <img>" → 返回占位标记。
+      //   图片会由 _injectChapterImages 按原文位置插入，这里**不能**写成
+      //   "本节为图片内容，请在导出的 EPUB 中查看原图" 把位置占掉
+      //   （否则图注/图片被挤到提示文字后面，且在线预览本就能显示图）。
+      //   故仅留一个空的段落锚点，让图片注入流程正常工作。
+      bodyHtml = '<p class="chapter-img-note hidden"></p>';
+    } else {
+      // ══════════════════════════════════════════════════════════════════
+      // ★★ 纯文本 → 段落化（图片精确定位的前提）★★
+      //   后端返回的 content 是**纯文本**（段落用 \n\n 分隔），若直接 innerHTML
+      //   注入，浏览器只会把它们当普通换行 → **不产生 <p> 元素**，
+      //   于是"按段落下标插图片"就无从下手。
+      //   这里统一转成 <p>…</p>，使 DOM 段落与后端 content 的段落下标**一一对应**。
+      //   · 逐个转义，杜绝正文里的 < > & 被当 HTML 解析（安全性不降低）
+      //   · 已经带 <p> 的内容（如占位提示）不动
+      // ══════════════════════════════════════════════════════════════════
+      if (bodyHtml && !/<p[\s>]/i.test(bodyHtml)) {
+        bodyHtml = bodyHtml.split(/\n\s*\n/)
+          .map(function (s) { return s.trim(); })
+          .filter(function (s) { return s.length > 0; })
+          .map(function (s) { return '<p>' + escapeHTML(s) + '</p>'; })
+          .join('');
+      }
+    }
+    previewContent.innerHTML = '<div class="chapter-body">' + titleHtml + bodyHtml + '</div>';
+    // ★ 新渲染的 .chapter-body 是全新节点，需重新套用当前字号
+    //   （否则切章后字号会被 CSS 默认值覆盖回去）
+    applyPreviewFont();
+    // ★ 分页：重置页号并重新量测（跨章回退时 _enterAtLastPage=true → 落在末页）
+    const atLast = _enterAtLastPage;
+    _enterAtLastPage = false;
+    _resetPaging(atLast);
+    updateNavButtons();
+    // ★★ 图片注入（异步，不阻塞文字渲染）★★
+    //   文字先出现 → 再异步取图片清单 → **插入到原文对应段落处**并懒加载。
+    //   用户诉求："优先加载文字内容，图片加载预留占位空间"。
+    _injectChapterImages(currentBookId, currentChapterIdx, myGenSafe());
+    // ★ 图片页兜底提示：仅当后端返回"图片内容"占位**且**本章确实没有图时显示
+    if (/［本节为图片内容］/.test(contentHtml || '')) {
+      _fallbackImgNote(currentBookId, currentChapterIdx, myGenSafe());
+    }
+  }
+
+  // ★ 生成"当前代"的取值函数（用于判断异步回调是否已过期）
+  function myGenSafe() {
+    return function () { return _loadGeneration; };
+  }
+
+  // ══════════════════════════════════════════════════════════════════════
+  // ★★★ 章节图片：异步注入 + 原文定位 + 主动加载 ★★★
+  //
+  //  数据来源（统一走本地）：
+  //    正文经后端清洗后是**纯文本**（图片位置在清洗阶段被换算成段落下标返回），
+  //    前端按 `para` 把图片插到对应段落之间 → **图片出现在原文对应处**。
+  //
+  //  ★ 为什么不能只靠 IntersectionObserver ★
+  //    本预览用 **CSS 多栏分页**（column-width + translateX 翻页），
+  //    正文横向排成多栏、一次只显示一栏。**"栏外"的图片在布局上算可见**，
+  //    但不在视口内 → IntersectionObserver 不触发 → 图片永远不加载
+  //    （实测 pending=3、loaded=0、naturalWidth=0）。
+  //    故改为 **"首屏主动加载 + 翻页按需加载 + 其余后台预热"** 三级策略。
+  //
+  //  ★ 速度优化（五项）：
+  //    ① **清单预取**：切章时并行取 chapter-images（省一次串行 RTT）。
+  //    ② **首屏优先**：当前栏可见的图片立刻加载（用户马上能看到）。
+  //    ③ **后台预热**：其余图片在 idle 时依次加载并 decode() 预解码，
+  //       翻页进入视口即可直接绘制，无白屏。
+  //    ④ **强缓存 + 哈希名**：图片按内容哈希命名（不可变），后端返回
+  //       `immutable` 强缓存头 → 同一张图只请求一次。
+  //    ⑤ **并发去重**：同一张图重复请求直接复用已完成的加载。
+  //
+  //  ★ 分页约束：图片带 aspect-ratio 占位，注入后重算分页，保证"一页一屏"。
+  // ══════════════════════════════════════════════════════════════════════
+  //  注：_imgObserver / _imgListCache 已在文件上部提前声明（避免 TDZ）。
+
+  function _getImgObserver() {
+    if (_imgObserver) return _imgObserver;
+    if (typeof IntersectionObserver === 'undefined') return null;
+    _imgObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        const img = en.target;
+        _imgObserver.unobserve(img);
+        _loadChapterImg(img);
+      });
+    }, { root: null, rootMargin: '800px 0px' });
+    return _imgObserver;
+  }
+
+  // ★★ 图片加载调度（针对 CSS 多栏分页：IntersectionObserver 不可靠）★★
+  //   分级：
+  //     ① 当前栏可见的图片 → **立即**加载（首屏体验）
+  //     ② 其余图片 → 后台**逐个**预热（idle 时进行，不抢占正文带宽）
+  //     ③ 翻页时把"新出现在当前栏"的图片提到最前 → 已在预热中的直接复用
+  //  注：_imgQueue / _imgLoadingSet 已在文件上部提前声明（避免 TDZ）。
+
+  //  注：_imgQueue / _imgLoadingSet 已在文件上部提前声明（避免 TDZ）。
+  let _imgPaneStep = 0;        // 当前栏步宽（栏宽 + 栏间距），由 _scheduleImages 更新
+
+  function _isImgVisibleInPane(img) {
+    // ★★ 多栏分页下的"可见"判定 ★★
+    //   本预览用 CSS 多栏 + translateX 翻页：正文横向排成多栏，
+    //   **所有图片的 getBoundingClientRect() 都在视口右侧很远处**（实测 x=4032/8768/…），
+    //   按视口相交判可见会**全部判为不可见**（这就是图片一直不加载的根因）。
+    //   正确做法：用 offsetLeft（不受 transform 影响）算出图片在**第几栏**，
+    //   与当前页 currentPage 比较 → 相等即"当前栏可见"。
+    const body = _pageBody();
+    if (!body || !_imgPaneStep) return true;   // 无法量测时按"可见"处理（宁可多加载）
+    try {
+      let el = img, left = 0;
+      while (el && el !== body) { left += el.offsetLeft; el = el.offsetParent; }
+      const pane = Math.round(left / _imgPaneStep);
+      // 当前栏 ±1 栏内视为"需优先加载"（提前一栏预热，翻页即见）
+      return Math.abs(pane - currentPage) <= 1;
+    } catch (e) { return true; }
+  }
+
+  function _scheduleImages(scope) {
+    // ★ 更新栏步宽（栏宽 + 间距）——可见性判定依赖它
+    try {
+      const w = _pageBoxWidth();
+      _imgPaneStep = (w > 0) ? (w + PAGE_GAP) : 0;
+    } catch (e) { _imgPaneStep = 0; }
+
+    const nodes = (scope || previewContent).querySelectorAll('img.chapter-img[data-src]');
+    const hot = [], cold = [];
+    nodes.forEach(function (im) {
+      if (_imgLoadingSet.has(im)) return;
+      if (_isImgVisibleInPane(im)) hot.push(im);
+      else cold.push(im);
+    });
+    // ① 当前栏（±1 栏）可见 → 立即加载
+    hot.forEach(function (im) { _loadChapterImg(im); });
+    // ② 其余 → 入预热队列（去重后追加到队尾）
+    cold.forEach(function (im) {
+      if (_imgQueue.indexOf(im) === -1) _imgQueue.push(im);
+    });
+    _drainImgQueue();
+  }
+
+  let _imgDraining = false;
+  function _drainImgQueue() {
+    if (_imgDraining || !_imgQueue.length) return;
+    _imgDraining = true;
+    const step = function () {
+      // 每轮最多加载 1 张，避免与正文渲染争带宽
+      let n = 0;
+      while (_imgQueue.length && n < 1) {
+        const im = _imgQueue.shift();
+        if (im && im.getAttribute('data-src') && !_imgLoadingSet.has(im)) {
+          _loadChapterImg(im);
+          n++;
+        }
+      }
+      if (_imgQueue.length) {
+        if (window.requestIdleCallback) requestIdleCallback(step, { timeout: 400 });
+        else setTimeout(step, 120);
+      } else {
+        _imgDraining = false;
+      }
+    };
+    step();
+  }
+
+  // ★ 翻页时调用：把新进入当前栏的图片立即加载（并清掉队列中已不可见的）
+  function _boostVisibleImages() {
+    if (!previewContent) return;
+    try {
+      const w = _pageBoxWidth();
+      if (w > 0) _imgPaneStep = w + PAGE_GAP;
+    } catch (e) { /* ignore */ }
+    const nodes = previewContent.querySelectorAll('img.chapter-img[data-src]');
+    nodes.forEach(function (im) {
+      if (_imgLoadingSet.has(im)) return;
+      if (_isImgVisibleInPane(im)) {
+        const qi = _imgQueue.indexOf(im);
+        if (qi !== -1) _imgQueue.splice(qi, 1);
+        _loadChapterImg(im);
+      }
+    });
+    _drainImgQueue();
+  }
+
+  // ★ 图片清单：带缓存 + 并发去重（同一章并发调用只发一次请求）
+  function _fetchImageList(bookId, idx) {
+    const key = bookId + '_' + idx;
+    const hit = _imgListCache.get(key);
+    if (hit) return hit;
+    const p = fetchWithTimeout(
+      API_BASE + '/chapter-images?book_id=' + encodeURIComponent(bookId) + '&idx=' + idx,
+      {}, 20000
+    ).then(function (r) { return r.ok ? r.json() : null; })
+     .then(function (d) { return (d && d.images) || []; })
+     .catch(function () { return []; });
+    _imgListCache.set(key, p);
+    return p;
+  }
+
+  // ★ 预取下一章的图片清单（与正文预取并行，不阻塞当前章）
+  function prefetchImageList(bookId, idx) {
+    if (!bookId || idx < 0) return;
+    if (_imgListCache.has(bookId + '_' + idx)) return;
+    _fetchImageList(bookId, idx);      // fire-and-forget
+  }
+
+  function _loadChapterImg(img) {
+    const src = img.getAttribute('data-src');
+    if (!src) return;
+    if (_imgLoadingSet) _imgLoadingSet.add(img);   // ★ 防重复加载
+    const onErr = function () {
+      img.classList.add('failed');
+      img.removeAttribute('data-src');
+      const ph = document.createElement('div');
+      ph.className = 'chapter-img-fail';
+      ph.textContent = '图片加载失败';
+      if (img.parentNode) img.parentNode.replaceChild(ph, img);
+    };
+    const onOk = function () {
+      // ★ 用**实际图片尺寸**修正宽高比与显示尺寸：
+      //   后端给的 w/h 来自番茄 HTML 的 img-width/img-height，可能只是缩略图参数，
+      //   与本地原图成倍差异（也可能完全没有 → w=h=0）。
+      //   加载完成后拿 naturalWidth/Height 重新计算，
+      //   确保"占位比例 == 真实比例"，且宽/高上限仍然生效（不会占满整页）。
+      try {
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+          img.style.aspectRatio = img.naturalWidth + ' / ' + img.naturalHeight;
+          // ★★ 必须调用**模块级** _applyBoxToImgImpl ★★
+          //   `_applyBoxToImg` 是定义在 _injectChapterImages 内部的局部函数声明，
+          //   其作用域**仅限那个函数**，在这里（_loadChapterImg）根本不存在 ——
+          //   曾因此导致 `typeof _applyBoxToImg === 'function'` 恒为 false，
+          //   尺寸计算**静默跳过**（实测 49/49 张图都没有内联宽度，
+          //   宽图被 max-height 压扁、比例失真）。改用模块级实现即可。
+          if (typeof _applyBoxToImgImpl === 'function') {
+            _applyBoxToImgImpl(img, img.naturalWidth, img.naturalHeight);
+          }
+        }
+      } catch (e) { /* ignore */ }
+      // ★ 预热解码：decode() 完成后浏览器已备好位图，
+      //   翻页进入视口时无需现场解码，避免白屏。
+      const done = function () {
+        img.classList.add('loaded');
+        img.removeAttribute('data-src');
+        // ★★ 解码后**再校正一次尺寸** ★★
+        //   为什么需要第二次：onOk 触发时 `--ch-img-w/--ch-img-h` 可能尚未由
+        //   _measurePages 下发（首章时序：inject → onOk → measure），会用兜底值
+        //   （520/300）算出偏小宽度；decode 完成时栏宽变量基本已就绪，
+        //   重算一次即可与最终栏宽严格一致。**传的是真实自然尺寸，绝不会失真**。
+        try {
+          if (img.naturalWidth > 0 && img.naturalHeight > 0
+              && typeof _applyBoxToImgImpl === 'function') {
+            _applyBoxToImgImpl(img, img.naturalWidth, img.naturalHeight);
+          }
+        } catch (e) { /* ignore */ }
+      };
+      if (img.decode) {
+        img.decode().then(done).catch(done);   // 解码失败也照常显示
+      } else {
+        done();
+      }
+    };
+    img.addEventListener('load', onOk, { once: true });
+    img.addEventListener('error', onErr, { once: true });
+    img.src = src;
+  }
+
+  async function _injectChapterImages(bookId, idx, genGetter) {
+    if (!bookId || idx < 0) return;
+    const gen = genGetter();
+    let imgs = [];
+    try {
+      imgs = await _fetchImageList(bookId, idx);
+    } catch (e) { /* 静默：图片是增强，失败不影响阅读 */ }
+    if (gen !== genGetter()) return;          // 已切章 → 丢弃
+    if (!imgs || !imgs.length) return;
+    const body = previewContent.querySelector('.chapter-body');
+    if (!body) return;
+
+    // ══════════════════════════════════════════════════════════════════
+    // ★★★ 图片插入**原文对应处** ★★★
+    //
+    //  后端 chapter-images 为每张图返回 `para`（该图在正文里的**段落下标**，
+    //  0-based，由后端用"图片前一段文本"在最终正文中精确定位得到）。
+    //  这里把图片插到「第 para 段之后、第 para+1 段之前」。
+    //
+    //  · para < 0  → 定位失败 → 退回"标题后"（保证至少能看见图）
+    //  · para = 0  → 插到第一段之前
+    //  · para >= 段数 → 插到最后一段之后
+    //
+    //  ★ 缩放比例：用后端返回的原始 w/h 设置 `aspect-ratio`，
+    //    使占位阶段就按真实比例撑开高度 → 图片到达时**零跳动**；
+    //    实际尺寸由 CSS 的 max-width/max-height + object-fit:contain 控制，
+    //    小图不会被放大（有 width/height 上限约束），大图按比例缩到容器内。
+    // ══════════════════════════════════════════════════════════════════
+
+    // ① 取出正文的所有**段落元素**（后端 content 是 \n\n 分段 → 前端渲染成 <p>）
+    let paras = Array.prototype.slice.call(body.querySelectorAll('p'));
+    if (!paras.length) {
+      // 兜底：无 <p> 时按文本节点/直接子元素估算
+      paras = Array.prototype.slice.call(body.children).filter(function (el) {
+        return el.tagName !== 'H1' && el.tagName !== 'H2';
+      });
+    }
+
+    const titleEl = body.querySelector('.chapter-content-title');
+    const ob = _getImgObserver();
+
+    // ★★ 图注段落待"搬入" figure 的登记表 ★★（必须在 ② 分组循环之前声明）
+    //   key = 图片的插入点 para；value = 要搬进 figure 的 <p> 元素
+    //   为什么要把图注搬进 figure：见 _makeFigure 内注释（分页拆散问题）
+    const captionMove = new Map();   // para -> <p>
+    const descMove = new Map();      // para -> <p>
+
+    // ② 按 para 分组：同一位置的图片合并到一个包装块，保持相对顺序
+    const groups = new Map();     // para -> [item, ...]
+    const unlocated = [];         // 定位失败的
+    imgs.forEach(function (it) {
+      let p = (typeof it.para === 'number') ? it.para : -1;
+      // ★ 登记"要搬进 figure 的图注/说明段落"（先登记，后续 _makeFigure 取用）
+      //   后端返回 caption_idx / desc_idx = 图注段落在正文 paragraphs 里的下标。
+      //   注意：必须**在插入图片之前**登记，因为插入会改动 DOM 顺序。
+      if (p >= 0) {
+        const ci = (typeof it.caption_idx === 'number') ? it.caption_idx : -1;
+        const di = (typeof it.desc_idx === 'number') ? it.desc_idx : -1;
+        if (ci >= 0 && ci < paras.length && !captionMove.has(p)) {
+          captionMove.set(p, paras[ci]);
+        }
+        if (di >= 0 && di < paras.length && !descMove.has(p)) {
+          descMove.set(p, paras[di]);
+        }
+      }
+      if (p < 0) { unlocated.push(it); return; }
+      if (!groups.has(p)) groups.set(p, []);
+      groups.get(p).push(it);
+    });
+
+    // ★★ 图注段落待"搬入" figure 的登记表 ★★
+    //   key = 图片的插入点 para；value = 要搬进去的 <p> 元素
+    //   （声明已上移至 ② 分组循环之前 → 此处不再重复声明，见 captionMove 定义处）
+    // ③ 统一的图片元素构造
+    function _makeFigure(it) {
+      const fig = document.createElement('div');
+      fig.className = 'chapter-figure';
+      fig.setAttribute('data-para', String(it.para));
+      const img = document.createElement('img');
+      img.className = 'chapter-img';
+      // ★ 后端返回的 it.url 已是**完整路径**（/api/novel/chapter-image?...），
+      //   绝不能再拼 API_BASE，否则会变成 /api/novel/api/novel/... 导致 404。
+      img.setAttribute('data-src', it.url);
+      img.alt = '';
+      // ★ 不能用 loading="lazy"：多栏分页下图片被排到右侧很远的"栏"里，
+      //   浏览器据此判定"远离视口"→ **推迟加载**（实测永远不加载，naturalWidth 恒为 0）。
+      //   加载时机完全由 _scheduleImages 控制（当前栏立即 + 其余后台预热）。
+      img.loading = 'eager';
+      img.decoding = 'async';
+      // ★ 用原始宽高设置宽高比 → 占位阶段即按真实比例撑开，图片到达零跳动
+      //   注：这里**不设** width/height 属性（那会与外层 CSS 的 width:100% 冲突，
+      //   且在小屏会强制按原始像素宽显示）。高度由 aspect-ratio 自动推算。
+      const w = Number(it.w) || 0, h = Number(it.h) || 0;
+      if (w > 0 && h > 0) {
+        img.style.aspectRatio = w + ' / ' + h;
+        img.setAttribute('data-ratio', w + '/' + h);   // ★ 供后续重算尺寸使用
+      } else {
+        img.style.minHeight = '160px';   // 无尺寸信息时给个占位高度
+      }
+      // ★★ 按"栏宽/栏高上限 + 原始比例"预计算显示尺寸（关键）★★
+      //   为什么不能只靠 CSS 的 max-width + max-height：
+      //     CSS 规范里 aspect-ratio 只是"偏好"，当 max-height 命中硬约束时会**破坏比例**
+      //     （实测：所有图被压成同一尺寸 977×323，与原始 945×709 完全不符）。
+      //   故这里显式算出"在同时满足宽/高上限的前提下、保持原始比例"的宽高，
+      //   以内联 width（+ height:auto）下发，浏览器只需等比缩放即可。
+      //   ★ 直接调**模块级** _applyBoxToImgImpl，不再经过局部包装函数
+      //     （历史坑：局部包装 `_applyBoxToImg` 作用域仅限本函数，
+      //      导致 _loadChapterImg 里调用时 `typeof` 判空被静默跳过）。
+      _applyBoxToImgImpl(img, w, h);
+      fig.appendChild(img);
+      // ══════════════════════════════════════════════════════════════════
+      // ★★★ 图注搬入 figure（★ 本轮关键修复）★★★
+      //   问题（用户手机端截图实测）：原始 HTML 形态为
+      //       <img/> <p class="img-desc">﹝图﹞ ▲华沙街头　油画　18世纪</p>
+      //   图与图注是**两个独立块级元素**。多栏分页（column-width + translateX）下
+      //   `break-inside:avoid` 只能保证 figure（当时仅含 img）不被拆开，
+      //   **图片与紧随其后的图注会被分到相邻两栏** ——
+      //   实测手机端第 4 页：整页顶部孤零零只有一行「﹝图﹞ ▲华沙街头」图注，
+      //   图片本体被留在上一页底部。用户看到的就是
+      //   "图片显示位置异常 / 该有图的地方没有图"。
+      //
+      //   解法：把图注 <p> **移入** figure 内部（标记并入，登记待删），
+      //   使「图片 + 图注（+ 说明）」成为**一个不可分割的块**，
+      //   分页时整块一起走，彻底消除图注与图分离。
+      // ══════════════════════════════════════════════════════════════════
+      if (captionMove.has(it.para)) {
+        const cp = captionMove.get(it.para);
+        if (cp && cp.parentNode) {
+          cp.classList.add('chapter-img-caption');   // 命中样式（去缩进/居中/变灰）
+          fig.appendChild(cp);                       // ★ 搬进 figure（自动从原位置移除）
+        }
+      }
+      if (descMove.has(it.para)) {
+        const dp = descMove.get(it.para);
+        if (dp && dp.parentNode) {
+          dp.classList.add('chapter-img-desc');
+          fig.appendChild(dp);
+        }
+      }
+      return fig;
+    }
+
+    // ④ 逐组插入：para 指向"第 para 段之后"（0 = 第一段之前）
+    //    ★ 倒序插入，避免前面的插入影响后续段落的 DOM 索引
+    const sortedParas = Array.from(groups.keys()).sort(function (a, b) { return b - a; });
+    sortedParas.forEach(function (p) {
+      const items = groups.get(p);
+      const frag = document.createDocumentFragment();
+      items.forEach(function (it) { frag.appendChild(_makeFigure(it)); });
+      if (!paras.length) {
+        // 无段落：整体插到标题后
+        if (titleEl && titleEl.nextSibling) body.insertBefore(frag, titleEl.nextSibling);
+        else body.appendChild(frag);
+        return;
+      }
+      if (p <= 0) {
+        // 第一段之前（标题之后）
+        const first = paras[0];
+        body.insertBefore(frag, first);
+      } else if (p >= paras.length) {
+        body.appendChild(frag);
+      } else {
+        const after = paras[p - 1];       // 第 para 段（0-based → 第 p-1 个）
+        body.insertBefore(frag, after.nextSibling);
+      }
+    });
+
+    // ⑤ 定位失败的图：退回"标题后"（不丢图）
+    if (unlocated.length) {
+      const frag2 = document.createDocumentFragment();
+      unlocated.forEach(function (it) { frag2.appendChild(_makeFigure(it)); });
+      if (titleEl && titleEl.nextSibling) body.insertBefore(frag2, titleEl.nextSibling);
+      else body.insertBefore(frag2, body.firstChild);
+    }
+
+    // ★ 图片插入后正文变高 → 重算分页（保持"仅显示一页"）
+    _resetPaging(false);
+
+    // ★★ 加载调度（见 _scheduleImages 注释）★★
+    //   必须在 _resetPaging 之后：分栏布局定型后，getBoundingClientRect 才准确，
+    //   才能正确判断"哪些图在当前栏内"。
+    _scheduleImages(body);
+
+    // ★ 按"栏宽/栏高上限 + 原始比例"重算所有图片的显示尺寸
+    //   （插入时栏宽/栏高变量可能还没下发，这里统一校正，确保不占满整页）
+    //   ★ 关键：**拿不到宽高就跳过**，绝不能传 (0,0) 去调用
+    //     （否则会把 _loadChapterImg.onOk 已按真实尺寸算好的宽高**覆盖**成
+    //      仅 max-width/max-height，宽图会被 max-height 压扁 → 比例失真。
+    //      实测：资本论第 44 张图（1417×365 全景，后端无 img-width/height）
+    //      平板下被压成 444×160，比例 2.78 vs 原始 3.88）。
+    try {
+      let _changed = false;
+      body.querySelectorAll('img.chapter-img').forEach(function (im) {
+        const r = im.getAttribute('data-ratio') || '';
+        let w = 0, h = 0;
+        if (r.indexOf('/') > 0) {
+          const sp = r.split('/');
+          w = parseFloat(sp[0]) || 0; h = parseFloat(sp[1]) || 0;
+        } else if (im.naturalWidth > 0 && im.naturalHeight > 0) {
+          w = im.naturalWidth; h = im.naturalHeight;
+        }
+        // ★ 只有拿到有效宽高才重算；无尺寸则保持原状，等 onOk 用真实尺寸处理
+        if (w > 0 && h > 0) { _applyBoxToImgImpl(im, w, h); _changed = true; }
+      });
+      // 尺寸变化 → 分页需重算
+      if (_changed) _resetPaging(false);
+    } catch (e) { /* 静默 */ }
+
+    // ★ 顺带预取相邻章的图片清单（翻页时清单已就绪 → 图片可立即进入加载队列）
+    prefetchImageList(bookId, idx + 1);
+    prefetchImageList(bookId, idx - 1);
+  }
+
+  // ★ 图片页兜底：正文为空（后端返回"图片内容"占位）但清单也没有图时，
+  //   给出可读提示，避免用户看到一片空白而误判为加载失败。
+  function _fallbackImgNote(bookId, idx, genGetter) {
+    const gen = genGetter();
+    _fetchImageList(bookId, idx).then(function (imgs) {
+      if (genGetter() !== gen) return;            // 已切章 → 丢弃
+      if (imgs && imgs.length) return;            // 有图 → 无需提示
+      const body = previewContent.querySelector('.chapter-body');
+      if (!body) return;
+      const note = body.querySelector('.chapter-img-note');
+      if (!note) return;
+      note.classList.remove('hidden');
+      note.textContent = '本节为图片内容，请在导出的 EPUB 中查看原图。';
+    }).catch(function () { });
+  }
+
+  // 轻量预取：无缓存章节并发请求
+  // ★ 分区硬约束：只允许预取「前段（索引 <= DIRECT_MAX_IDX）」，且必须走官网直连。
+  //   本地代理区（索引 >= PROXY_MIN_IDX）一律交由本地代理链路
+  //   （loadChapterContent 分支 A2 / prefetchLocalNearby），
+  //   这里绝不能用直连去抓本地代理区，否则会拿到残缺试读内容覆盖正确缓存。
+  async function prefetchNearby(idx) {
+    // ★ 上界钳制（关键）：当前章若已在本地代理区，则**完全不做直连预取**。
+    //   这样 idx=DIRECT_MAX_IDX（=8）时 offset=+2 → ni=10 的情况也被整体挡住，
+    //   不会"在预览前段时用直连错误预加载了本地代理区的章节"。
+    if (idx > DIRECT_MAX_IDX) return;
+    const ids = [];
+    for (let offset of [1, -1, 2]) {
+      const ni = idx + offset;
+      if (ni < 0 || ni >= currentChapters.length) continue;
+      if (ni > DIRECT_MAX_IDX) continue;            // ★ 本地代理区不在此预取
+      const nch = currentChapters[ni];
+      const nkey = currentBookId + '_' + ni;
+      // 前段使用普通代理时优先代理，否则官网直连
+      const usePlainProxy = proxyEnabled && proxyUrl && proxyUrl !== 'local';
+      if (!chapterCache.has(nkey) && nch.id && !ids.find(x => x.id === nch.id)) {
+        ids.push({ id: nch.id, idx: ni, proxyUrl: usePlainProxy ? proxyUrl : '' });
+      }
+    }
+    if (!ids.length) return;
+
+    // 静默并发预取
+    ids.forEach(({ id, idx: reqIdx, proxyUrl: pUrl }) => {
+      fetchOneChapter(id, pUrl, 0).then(data => {
+        if (data && data.content) {
+          chapterCache.set(currentBookId + '_' + reqIdx,
+            formatChapterContent(data.content));
+        }
+      }).catch(() => {});
+    });
+  }
+
+  // ========== 预览页按钮事件 ==========
+  previewCloseBtn.addEventListener('click', closePreview);
+
+  // ★ 底栏「上一页 / 下一页」：分页翻页（含章间双向连读，见 pageScroll）
+  previewPrevBtn.addEventListener('click', function() {
+    pageScroll(-1);
+  });
+
+  previewNextBtn.addEventListener('click', function() {
+    pageScroll(1);
+  });
+
+  // ══════════════════════════════════════════════════════════
+  // ★ 阅读设置（字号）交互
+  // ══════════════════════════════════════════════════════════
+  if (previewSettingsBtn) {
+    previewSettingsBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      _toggleSettingsPop();
+    });
+  }
+  if (previewSettingsPop) {
+    // 点击弹窗内部不关闭（避免滑杆操作被误判为外部点击）
+    previewSettingsPop.addEventListener('click', function(e) { e.stopPropagation(); });
+  }
+  // 点击预览区其他位置 → 收起设置弹窗
+  previewOverlay.addEventListener('click', function() {
+    _closeSettingsPop();
+  });
+  // 滑杆：拖动实时生效
+  if (previewFontRange) {
+    previewFontRange.addEventListener('input', function() {
+      previewFontPx = parseFloat(this.value) || FONT_DEFAULT;
+      applyPreviewFont();
+    });
+  }
+  if (previewFontMinus) {
+    previewFontMinus.addEventListener('click', function(e) {
+      e.stopPropagation();
+      previewFontPx = previewFontPx - 1;
+      applyPreviewFont();
+    });
+  }
+  if (previewFontPlus) {
+    previewFontPlus.addEventListener('click', function(e) {
+      e.stopPropagation();
+      previewFontPx = previewFontPx + 1;
+      applyPreviewFont();
+    });
+  }
+  if (previewFontReset) {
+    previewFontReset.addEventListener('click', function(e) {
+      e.stopPropagation();
+      previewFontPx = FONT_DEFAULT;
+      applyPreviewFont();
+    });
+  }
+  // 键盘：Esc 优先关设置弹窗，其次才是关预览
+  document.addEventListener('keydown', function(e) {
+    if (e.key !== 'Escape') return;
+    if (previewOverlay.classList.contains('hidden')) return;
+    if (previewSettingsPop && !previewSettingsPop.classList.contains('hidden')) {
+      e.stopPropagation();
+      _closeSettingsPop();
+    }
+  }, true);
+
+  // 全屏切换
+  previewFullscreenBtn.addEventListener('click', function() {
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+    } else {
+      previewOverlay.requestFullscreen().catch(() => {});
+    }
+  });
+
+  // ══════════════════════════════════════════════════════════
+  // ★ 视口变化 → 重算分页（栏宽/栏数都依赖实际尺寸）
+  //   覆盖：窗口缩放、手机横竖屏切换、全屏进出
+  //   策略：按"当前页 / 总页"的比例保持阅读位置，避免缩放后跳回第 1 页
+  // ══════════════════════════════════════════════════════════
+  function _repaginateOnResize() {
+    if (previewOverlay.classList.contains('hidden')) return;   // 预览未开启 → 无需处理
+    if (currentChapterIdx < 0) return;
+    // 元素可能尚未布局完成（如刚切到全屏）→ 下一帧再量测
+    requestAnimationFrame(function () {
+      const ratio = totalPages > 1 ? (currentPage / Math.max(1, totalPages - 1)) : 0;
+      _measurePages();
+      currentPage = Math.round(ratio * Math.max(0, totalPages - 1));
+      if (currentPage > totalPages - 1) currentPage = Math.max(0, totalPages - 1);
+      _renderPage();
+    });
+  }
+  window.addEventListener('resize', _repaginateOnResize);
+  window.addEventListener('orientationchange', function () {
+    // 横竖屏切换时尺寸更新有一帧延迟 → 稍后再量测
+    setTimeout(_repaginateOnResize, 260);
+  });
+  document.addEventListener('fullscreenchange', _repaginateOnResize);
+  // 移动端 TOC 折叠会改变内容区宽度 → 同样需要重算
+  previewTocToggle.addEventListener('click', function () {
+    setTimeout(_repaginateOnResize, 320);   // 等 TOC 的 width 过渡(.25s)结束
+  });
+
+  // 移动端TOC切换 — 桌面端折叠/展开，移动端叠加显示
+  previewTocToggle.addEventListener('click', function(e) {
+    e.stopPropagation();
+    const isMobile = window.innerWidth <= 640;
+    if (isMobile) {
+      previewToc.classList.toggle('mobile-show');
+    } else {
+      previewToc.classList.toggle('collapsed');
+    }
+  });
+
+  // 点击内容区关闭TOC（移动端浮层模式）
+  previewContent.addEventListener('click', function() {
+    if (previewToc.classList.contains('mobile-show')) {
+      previewToc.classList.remove('mobile-show');
+    }
+  });
+
+  // 点击"章节加载失败"占位中的重试按钮 → 重新加载当前章
+  previewContent.addEventListener('click', function(e) {
+    const t = e.target;
+    if (t && t.closest && t.closest('[data-retry-chapter]') && currentChapterIdx >= 0) {
+      const idx = currentChapterIdx;
+      const ch = currentChapters[idx];
+      const ck = currentBookId + '_' + idx;
+      // 恢复加载占位并重新发起加载（缓存为空，会走完整加载流程）
+      previewContent.innerHTML = '<div class="chapter-body"><h2 class="chapter-content-title">' + escapeHTML((ch && ch.title) || '') + '</h2><div class="chapter-loading" style="padding:20px"><span class="spinner-dot"></span><span class="spinner-dot"></span><span class="spinner-dot"></span></div></div>';
+      loadChapterContent(idx);
+    }
+  });
+
+  // 点击overlay其他区域关闭TOC
+  previewOverlay.addEventListener('click', function(e) {
+    if (previewToc.classList.contains('mobile-show') && !previewToc.contains(e.target) && e.target !== previewTocToggle) {
+      previewToc.classList.remove('mobile-show');
+    }
+  });
+
+  // 键盘快捷键
+  document.addEventListener('keydown', function(e) {
+    if (previewOverlay.classList.contains('hidden')) {
+      // 详情弹窗: ESC关闭
+      if (e.key === 'Escape' && !detailModal.classList.contains('hidden')) {
+        closeDetailModal();
+      }
+      return;
+    }
+    switch(e.key) {
+      case 'Escape': closePreview(); break;
+      // ★ 方向键 / 翻页键改为「翻页」（含章间双向连读），与底栏按钮行为一致
+      case 'ArrowLeft':
+      case 'PageUp':
+        e.preventDefault();
+        pageScroll(-1);
+        break;
+      case 'ArrowRight':
+      case 'PageDown':
+      case ' ':
+        e.preventDefault();
+        pageScroll(1);
+        break;
+    }
+  });
+
+  // 弹窗关闭按钮
+  detailModalClose.addEventListener('click', closeDetailModal);
+
+  // 点击弹窗遮罩关闭
+  detailModal.addEventListener('click', function(e) {
+    if (e.target === detailModal) closeDetailModal();
+  });
+
+  // ========== 搜索/输入交互 ==========
+  searchClear.addEventListener('click', function() {
+    searchInput.value = '';
+    searchClear.style.display = 'none';
+    searchInput.focus();
+  });
+
+  bookIdClear.addEventListener('click', function() {
+    bookIdInput.value = '';
+    bookIdClear.style.display = 'none';
+    bookIdInput.focus();
+  });
+
+  searchInput.addEventListener('input', function() {
+    searchClear.style.display = searchInput.value.trim() ? 'flex' : 'none';
+  });
+
+  bookIdInput.addEventListener('input', function() {
+    bookIdClear.style.display = bookIdInput.value.trim() ? 'flex' : 'none';
+  });
+
+  searchBtn.addEventListener('click', doSearch);
+  loadBtn.addEventListener('click', loadBookById);
+
+  searchInput.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') doSearch();
+  });
+
+  bookIdInput.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') loadBookById();
+  });
+
+  // ========== 高级选项交互 ==========
+  advToggle.addEventListener('click', function() {
+    const vis = advPanel.classList.contains('visible');
+    if (vis) {
+      advPanel.classList.remove('visible');
+      advToggle.classList.remove('open');
+    } else {
+      advPanel.classList.add('visible');
+      advToggle.classList.add('open');
+    }
+  });
+
+  proxyToggle.addEventListener('change', function() {
+    proxyEnabled = proxyToggle.checked;
+    if (!proxyEnabled) proxyUrl = '';
+    else proxyUrl = proxyAddrInput.value.trim();
+  });
+
+  proxySourceSelect.addEventListener('change', function() {
+    const val = proxySourceSelect.value;
+    if (val) {
+      proxyAddrInput.value = val;
+      proxyUrl = val;
+      proxyToggle.checked = true;
+      proxyEnabled = true;
+    } else {
+      proxyAddrInput.value = '';
+      proxyUrl = '';
+      proxyToggle.checked = false;
+      proxyEnabled = false;
+    }
+    proxyAddrClear.style.display = proxyAddrInput.value.trim() ? 'flex' : 'none';
+  });
+
+  proxyAddrClear.addEventListener('click', function() {
+    proxyAddrInput.value = '';
+    proxyUrl = '';
+    proxyAddrClear.style.display = 'none';
+    proxyToggle.checked = false;
+    proxyEnabled = false;
+    proxyAddrInput.focus();
+  });
+
+  proxyAddrInput.addEventListener('input', function() {
+    proxyAddrClear.style.display = proxyAddrInput.value.trim() ? 'flex' : 'none';
+    proxyUrl = proxyAddrInput.value.trim();
+  });
+
+  // ★ 恢复上次的字号偏好（读取 localStorage；无则用默认 14.4px）
+  loadPreviewFontPref();
+  applyPreviewFont();
+
+  // ★ 测试钩子（只读/调试用，不影响正常运行）：便于自动化验证"分区直连约束"。
+  //   生产环境同样存在也无副作用（不暴露敏感数据，仅暴露状态与只读方法）。
+  window.__novelDebug = {
+    get consts() { return { DIRECT_MAX_IDX, PROXY_MIN_IDX, DIRECT_MIN_CONTENT_LEN }; },
+    get state() {
+      return {
+        bookId: currentBookId,
+        chapterIdx: currentChapterIdx,
+        total: currentChapters.length,
+        localOnly: _previewLocalOnly,
+        cacheKeys: Array.from(chapterCache.keys()),
+      };
+    },
+    idxOfId: _idxOfId,
+    // 进入"本地库书籍"预览（测试用）
+    //   forceLocal=true（默认）→ 强制按"在下载库"处理（测本地只读链路）
+    //   forceLocal=false        → 走**真实可用性检测**（复现"书其实不在库"等真实场景）
+    async enterLocalPreview(bookId, idx, forceLocal) {
+      const info = await fetch(API_BASE + '/book/' + bookId).then(r => r.json());
+      currentBookData = info;
+      currentBookId = bookId;
+      currentChapters = info.chapters || [];
+      _registerChapterIdx();
+      chapterCache.clear();
+      _localFallbackFor = -1;
+      if (forceLocal === false) {
+        // ★ 真实检测：清缓存后按 /local-library 实际列表判定
+        _localAvailCache.delete(bookId);
+        const _ok = await detectLocalAvailable(bookId);
+        _previewLocalOnly = _ok;
+      } else {
+        _localAvailCache.set(bookId, true);
+        _previewLocalOnly = true;
+      }
+      _loadGeneration++;
+      previewOverlay.classList.remove('hidden');
+      // ★ 同上：必须置 -1，避免 switchChapter 短路
+      currentChapterIdx = -1;
+      await switchChapter(idx);
+      return { total: currentChapters.length, idx: idx, localOnly: _previewLocalOnly };
+    },
+    // ★ 预览内部状态（排查用）
+    previewState() {
+      return {
+        bookId: currentBookId,
+        chapterIdx: currentChapterIdx,
+        localOnly: _previewLocalOnly,
+        fallbackFor: _localFallbackFor,
+        localAvail: _localAvailCache.get(currentBookId),
+        cacheKeys: Array.from(chapterCache.keys()).length,
+      };
+    },
+    // 图片相关状态（测试用）
+    imgStats() {
+      const sel = '#previewContent img.chapter-img';
+      return {
+        injected: document.querySelectorAll(sel).length,
+        loaded: document.querySelectorAll(sel + '.loaded').length,
+        pending: document.querySelectorAll(sel + '[data-src]').length,
+        failed: document.querySelectorAll('#previewContent .chapter-img-fail').length,
+      };
+    },
+    // ★ 图片调度内部状态（排查"图片不加载"用）
+    imgQueue() {
+      let panes = [];
+      try {
+        const body = _pageBody();
+        panes = Array.from(document.querySelectorAll('#previewContent img.chapter-img')).map(im => {
+          let left = 0, el = im;
+          while (el && el !== body) { left += el.offsetLeft; el = el.offsetParent; }
+          return _imgPaneStep > 0 ? Math.round(left / _imgPaneStep) : -1;
+        });
+      } catch (e) { panes = ['ERR ' + e.message]; }
+      return {
+        step: _imgPaneStep,
+        queueLen: _imgQueue.length,
+        draining: _imgDraining,
+        currentPage: currentPage,
+        totalPages: totalPages,
+        panes: panes,
+      };
+    },
+    // 强制加载所有图片（测试用：绕过懒加载，验证后端取图链路）
+    async forceLoadImages() {
+      const imgs = document.querySelectorAll('#previewContent img.chapter-img[data-src]');
+      imgs.forEach(im => _loadChapterImg(im));
+      return imgs.length;
+    },
+    // 强制进入"在线预览"模式并切到指定章（测试用）
+    async enterOnlinePreview(bookId, idx) {
+      const info = await fetch(API_BASE + '/book/' + bookId).then(r => r.json());
+      currentBookData = info;
+      currentBookId = bookId;
+      currentChapters = info.chapters || [];
+      _registerChapterIdx();
+      chapterCache.clear();
+      _previewLocalOnly = false;
+      _localAvailCache.set(bookId, false);
+      _loadGeneration++;
+      previewOverlay.classList.remove('hidden');
+      // ★ 必须先置 -1，否则 switchChapter 内的 `idx === currentChapterIdx` 会短路返回，
+      //   导致正文与图片都不加载（测试钩子曾因此误判"图片不显示"）。
+      currentChapterIdx = -1;
+      await switchChapter(idx);
+      return { total: currentChapters.length, idx: idx };
+    },
+    gotoChapter: (i) => switchChapter(i),
+    closePreview: () => closePreview(),
+    tmpBooks: () => Array.from(_previewTmpBooks),
+    bodyChars() {
+      const b = document.querySelector('#previewContent .chapter-body');
+      return b ? b.innerText.length : 0;
+    },
+  };
+
+  console.log('✅ 小说下载器 v2.0 就绪 — 弹窗详情 · 章节预览 · TOC侧边栏');
+})();
+
+// ═══ 本地代理：下载库弹窗（表格：书名/ID/大小/下载时间/操作） ═══
+// 注：原「检测更新」按钮已移除，改为打开下载库时后台自动检测并就地刷新（见 _scheduleLibraryRefresh）
+let _libRefreshTimer = null;
+
+// ★ 渲染章节列：最新目录数未知时显示转圈加载动画（后台检测完成后自动替换为最新数字）
+function _renderLibChapterCell(cell, f) {
+  if (!cell) return;
+  const upTag = f.has_update ? '<span class="lib-update-tag">有更新</span>' : '';
+  if (f.total > 0) {
+    // 已知最新目录数 → 显示 "已下载/总数"
+    cell.innerHTML = '<span class="library-ch">' + (f.downloaded || 0) + '/' + f.total + '</span>' + upTag;
+  } else {
+    // ★ 最新目录仍在加载 → 显示已下载数 + 转圈动画
+    cell.innerHTML = '<span class="library-ch">' + (f.downloaded || 0) + '/</span>'
+      + '<span class="lib-ch-loading" title="正在获取最新目录"><span class="lib-spin"></span></span>'
+      + upTag;
+  }
+}
+
+function _refreshLibraryRows(files) {
+  files.forEach(function (f) {
+    const cell = document.querySelector('td[data-ch-bid="' + (f.book_id || '') + '"]');
+    _renderLibChapterCell(cell, f);
+  });
+}
+
+// ★ 后台自动检测更新（用户要求：移除「检测更新」按钮，改为打开下载库后自动后台检测并显示）
+//   打开下载库 → 先用本地信息渲染（不动信息，秒开）→ 本函数在后台强制联网取最新目录数，
+//   拿到后就地刷新"章节数 + 有更新"标记，不重载整个列表。
+function _scheduleLibraryRefresh() {
+  if (_libRefreshTimer) { clearInterval(_libRefreshTimer); _libRefreshTimer = null; }
+  let tries = 0;
+  const MAX_TRIES = 30;   // 最多轮询 ~60s，避免后台请求无限运行
+  _libRefreshTimer = setInterval(async function () {
+    tries++;
+    try {
+      // ★ refresh=1：强制从番茄官网重新获取最新章数（后台静默执行）
+      const d = await fetch('/api/novel/local-library?refresh=1').then(r => r.json());
+      const fs = d.files || [];
+      _refreshLibraryRows(fs);
+      // 全部拿到总章数即停止；否则继续重试
+      if (!fs.some(function (f) { return !f.total; }) || tries >= MAX_TRIES) {
+        clearInterval(_libRefreshTimer); _libRefreshTimer = null;
+      }
+    } catch (e) {
+      if (tries >= MAX_TRIES) { clearInterval(_libRefreshTimer); _libRefreshTimer = null; }
+    }
+  }, 2000);
+}
+
+async function showLocalLibrary() {
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  // ★ 立即反馈：先打开弹窗显示加载态，避免"点击后长时间无响应"的体感延迟
+  const _modal = document.getElementById('detailModal');
+  const _body = document.getElementById('detailModalBody');
+  const _title = document.getElementById('detailModalTitle');
+  if (_modal && _body) {
+    if (_title) _title.textContent = '番茄下载库';
+    _body.innerHTML = '<div class="novel-loading-spinner" style="padding:40px"><span class="spinner-dot"></span><span class="spinner-dot"></span><span class="spinner-dot"></span> 加载下载库...</div>';
+    const _card = _modal.querySelector('.modal-card');
+    if (_card) _card.classList.add('library-modal');
+    _modal.classList.remove('hidden');
+  }
+  try {
+    const resp = await fetch('/api/novel/local-library');
+    const data = await resp.json();
+    const files = data.files || [];
+    const fmtSize = b => b >= 1048576 ? (b/1048576).toFixed(1)+'MB' : (b/1024).toFixed(0)+'KB';
+    const fmtTime = t => { const d = new Date(t*1000); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+    // 弹窗标题栏：标题 + 一键更新所有按钮 + 关闭按钮
+    document.getElementById('detailModalTitle').textContent = '番茄下载库';
+    let html = '<div class="library-toolbar">'
+      + '<span class="library-count">共 ' + files.length + ' 本</span>'
+      + '<div class="lib-sel-bar">'
+      + '<label class="lib-check-all-label" style="display:inline-flex;align-items:center;gap:5px;font-size:.72rem;color:var(--muted);cursor:pointer">'
+      + '<input type="checkbox" id="libCheckAll2"> 全选</label>'
+      + '<button class="lib-btn lib-btn-danger" id="libBatchDelBtn" style="display:none">删除选中 (0)</button>'
+      + '<button class="lib-btn lib-btn-upall" onclick="updateAllBooks()">一键更新所有</button>'
+      + '</div>'
+      + '</div>';
+    if (!files.length) {
+      html += '<p class="novel-info-msg">暂无已下载书籍（请先在下载页完成本地代理下载）</p>';
+    } else {
+      html += '<table class="library-table">'
+        + '<thead><tr>'
+        + '<th class="lib-check-col"><input type="checkbox" id="libCheckAll" title="全选"></th>'
+        + '<th>书名</th><th>章节</th><th>ID</th><th>大小</th><th>下载时间</th><th>操作</th>'
+        + '</tr></thead><tbody>';
+      files.forEach(f => {
+        // ★ 章节列：最新目录未知时显示转圈（由 _renderLibChapterCell 统一处理）
+        const upTag = f.has_update ? '<span class="lib-update-tag">有更新</span>' : '';
+        const chHtml = (f.total > 0)
+          ? ('<span class="library-ch">' + (f.downloaded || 0) + '/' + f.total + '</span>')
+          : ('<span class="library-ch">' + (f.downloaded || 0) + '/</span>'
+             + '<span class="lib-ch-loading" title="正在获取最新目录"><span class="lib-spin"></span></span>');
+        html += '<tr data-row-bid="' + esc(String(f.book_id || '')) + '">'
+          + '<td class="lib-check-col"><input type="checkbox" class="lib-row-check" data-bid="' + esc(String(f.book_id || '')) + '" data-name="' + esc(f.name) + '"></td>'
+          + '<td data-label="书名" class="library-name-cell"><span class="library-name">' + esc(f.name) + '</span></td>'
+          + '<td data-label="章节" data-ch-bid="' + (f.book_id || '') + '">' + chHtml + upTag + '</td>'
+          + '<td data-label="ID"><span class="library-id">' + esc(f.book_id || '-') + '</span></td>'
+          + '<td data-label="大小"><span class="library-muted">' + fmtSize(f.size) + '</span></td>'
+          + '<td data-label="下载时间"><span class="library-muted">' + fmtTime(f.mtime) + '</span></td>'
+          + '<td data-label="操作" class="library-actions-cell"><div class="library-actions">'
+          + '<button class="lib-btn lib-btn-dl lib-dl-fmt" data-bid="' + (f.book_id || '') + '" data-name="' + esc(f.name) + '" data-fmt="epub">EPUB</button>'
+          + '<button class="lib-btn lib-btn-dl lib-dl-fmt" data-bid="' + (f.book_id || '') + '" data-name="' + esc(f.name) + '" data-fmt="txt">下载TXT</button>'
+          + (f.book_id ? '<button class="lib-btn lib-btn-pv" data-bid="' + f.book_id + '" data-name="' + esc(f.name) + '">预览</button>' : '')
+          + (f.book_id ? '<button class="lib-btn lib-btn-up" data-bid="' + f.book_id + '" data-name="' + esc(f.name) + '">更新</button>' : '')
+          + '<button class="lib-btn lib-btn-del lib-del-one" data-bid="' + esc(String(f.book_id || '')) + '" data-name="' + esc(f.name) + '">删除</button>'
+          + '</div></td></tr>'
+          + '<tr class="lib-up-row" data-up-bid="' + (f.book_id || '') + '"><td colspan="7"><div class="lib-up-box"></div></td></tr>';
+      });
+      html += '</tbody></table>';
+    }
+    html += '</div>';
+    const body = document.getElementById('detailModalBody');
+    const modal = document.getElementById('detailModal');
+    if (body && modal) {
+      // ★ 代次 +1：本次重渲染会作废所有旧轮询（旧 timer 检测到代次变化后自行退出），
+      //   避免旧流程操作新 DOM 导致提示错乱/无法收起
+      window._libRenderGen = (window._libRenderGen || 0) + 1;
+      body.innerHTML = html;
+      // 更新按钮事件委托（书名可能含特殊字符，不用 onclick 内联）
+      body.querySelectorAll('.lib-btn-up').forEach(btn => {
+        btn.addEventListener('click', function() {
+          const bid = this.getAttribute('data-bid');
+          const bname = this.getAttribute('data-name') || bid;
+          if (bid) updateBook(bid, bname);
+        });
+      });
+      // 预览按钮事件委托 → 打开书籍预览页（读取服务器本地书籍内容）
+      body.querySelectorAll('.lib-btn-pv').forEach(btn => {
+        btn.addEventListener('click', function() {
+          const bid = this.getAttribute('data-bid');
+          const bname = this.getAttribute('data-name') || bid;
+          if (bid) previewLibraryBook(bid, bname);
+        });
+      });
+      // ★ 下载按钮事件委托：点击某格式 → 先检测更新并更新到最新整本，再下载该格式
+      body.querySelectorAll('.lib-dl-fmt').forEach(btn => {
+        btn.addEventListener('click', function() {
+          const bid = this.getAttribute('data-bid');
+          const bname = this.getAttribute('data-name') || bid;
+          const fmt = this.getAttribute('data-fmt') === 'epub' ? 'epub' : 'txt';
+          if (bid) downloadLibraryBook(bid, bname, fmt);
+        });
+      });
+      // ★ 下载库弹窗加宽（table 5列需要更大空间）
+      const card = modal.querySelector('.modal-card');
+      if (card && !card.classList.contains('library-modal')) card.classList.add('library-modal');
+      modal.classList.remove('hidden');
+      // ★ 绑定批量选择 / 删除相关交互
+      _bindLibrarySelection(body);
+      // ★ 后台自动检测更新：列表已用本地信息渲染（不动信息秒开），
+      //   这里静默联网检测并就地刷新最新目录数 + "有更新"标记（无需用户点击）
+      _scheduleLibraryRefresh();
+    } else {
+      alert('暂无下载库');
+    }
+  } catch (e) {
+    if (_body) {
+      _body.innerHTML = '<p class="novel-info-msg" style="color:var(--red)">❌ 获取下载库失败：' + esc(e.message) + '</p>';
+    }
+  }
+}
+
+// ★ 下载库下载规则（用户要求）：
+//   1) 点击后先【检测最新目录】（refresh=1，强制联网）
+//   2) ★ 仅当"存在可更新章节"(has_update=true) 时才执行更新；无更新则直接下载
+//   3) 检测/更新的过程在对应书籍行下方显示进度提示（与正常"更新"一致的样式）
+//   4) 更新完成（或无需更新）后再触发所选格式的下载
+window.downloadLibraryBook = async function (bookId, bookName, fmt) {
+  fmt = (fmt === 'epub') ? 'epub' : 'txt';
+  const name = bookName || bookId;
+  const bk = { id: bookId, name: name };
+
+  // ── 1) 检测最新目录：在书籍行下方显示"正在检测更新..." ──
+  //    ★ 用 _openUpdateRow：作废任何挂起的旧收起 timer，避免提示被提前收掉
+  const row = _openUpdateRow(bookId);
+  if (row) {
+    const box = row.querySelector('.lib-up-box');
+    if (box) box.innerHTML = '<div class="lib-up-text"><span class="up-status-run">处理中</span> · 正在检测最新目录...</div>';
+  }
+
+  let needUpdate = false;
+  let rec = null;
+  try {
+    const d = await fetch('/api/novel/local-library?refresh=1').then(r => r.json());
+    rec = (d.files || []).find(f => String(f.book_id) === String(bookId)) || null;
+    if (rec) {
+      needUpdate = !!rec.has_update;
+      // 就地把章节列刷新为最新状态（含"有更新"标记）
+      _refreshLibraryRows([rec]);
+    }
+  } catch (e) { /* 检测失败：视为无需更新，直接下载本地已有内容 */ }
+
+  // ── 2) ★ 仅当有可更新章节时才启动更新；全程复用行内进度提示 ──
+  if (needUpdate) {
+    try {
+      await fetch('/api/novel/local-update', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ book_id: bookId })
+      });
+      // 复用统一的更新进度渲染 + 等待其真正结束（内部完成后会自动收起）
+      await startInlineUpdate([bk], { startText: '检测到新章节，正在更新...', doneText: '已更新完成' });
+    } catch (e) {
+      // 更新失败：继续尝试下载本地已有内容
+      const r2 = document.querySelector('.lib-up-row[data-up-bid="' + bookId + '"]');
+      if (r2) {
+        const box = r2.querySelector('.lib-up-box');
+        if (box) box.innerHTML = '<div class="lib-up-text"><span class="up-status-err">更新失败</span> · 将下载本地已有内容</div>';
+        _collapseUpdateRow(bookId, 1200);
+      }
+    }
+  } else {
+    // ★ 无更新：不启动更新任务，直接进入下载（提示短暂显示后立即收起）
+    const r2 = document.querySelector('.lib-up-row[data-up-bid="' + bookId + '"]');
+    if (r2) {
+      const box = r2.querySelector('.lib-up-box');
+      if (box) box.innerHTML = '<div class="lib-up-text"><span class="up-status-ok">已是最新</span> · 正在准备下载...</div>';
+    }
+    _collapseUpdateRow(bookId, 800);
+  }
+
+  // ── 3) 触发下载（浏览器保存所选的格式） ──
+  const url = (fmt === 'epub')
+    ? ('/api/novel/local-download-epub/' + encodeURIComponent(bookId))
+    : ('/api/novel/local-download-txt/' + encodeURIComponent(bookId));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+};
+
+// ★ 用户要求：移除"更新"前的 confirm 确认弹窗，点击即开始更新
+async function updateBook(bookId, bookName) {
+  try {
+    // ★ 先展开进度行再发请求：让用户点下去立刻看到"正在启动"，避免确认弹窗消失后的空窗期
+    let row = _openUpdateRow(bookId);
+    if (row) {
+      const box0 = row.querySelector('.lib-up-box');
+      if (box0) box0.innerHTML = '<div class="lib-up-text"><span class="up-status-run">处理中</span> · 正在启动更新任务...</div>';
+    }
+    await fetch('/api/novel/local-update', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({book_id: bookId}) });
+    startInlineUpdate([{ id: bookId, name: bookName || bookId }]);
+  } catch (e) { alert('更新失败: ' + e.message); }
+}
+
+// ★ 用户要求：移除"一键更新"前的 confirm 确认弹窗，点击即开始
+async function updateAllBooks() {
+  try {
+    const r = await fetch('/api/novel/local-update-all', { method: 'POST' });
+    const d = await r.json();
+    if (!d.ok) { alert(d.message || '无书籍可更新'); return; }
+    const files = await fetch('/api/novel/local-library').then(r => r.json()).then(x => x.files || []).catch(() => []);
+    const books = (d.started || []).map(bid => {
+      const f = files.find(x => x.book_id === bid);
+      return { id: bid, name: f ? f.name : bid };
+    });
+    startInlineUpdate(books);
+  } catch (e) { alert('更新失败: ' + e.message); }
+}
+
+// ★ 更新实时进度：直接显示在下载库对应行下方（行内展开），轮询 /local-update-status
+//   opts.startText：起始提示文案（如"正在检测更新..."）
+//   opts.doneText ：完成提示文案
+//   返回 Promise：全部结束时 resolve（供"下载前先更新"等待）
+function startInlineUpdate(books, opts) {
+  if (!books || !books.length) return Promise.resolve();
+  opts = opts || {};
+  const startText = opts.startText || '正在启动更新任务...';
+  const doneText = opts.doneText || '已更新完成';
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  // 展开每本书对应的进度行（★ 同时作废旧的收起 timer）
+  books.forEach(bk => {
+    const row = _openUpdateRow(bk.id);
+    if (!row) return;
+    const box = row.querySelector('.lib-up-box');
+    if (box) box.innerHTML = '<div class="lib-up-text"><span class="up-status-run">处理中</span> · ' + esc(startText) + '</div>';
+  });
+
+  // ★ 每本书独立跟踪状态，避免"某本一直 unknown 导致整体永不结束"
+  //   unknown 连续出现超过 MAX_UNKNOWN 次即判定该任务已结束（防止提示永久停留）
+  const state = {};       // bid -> { finished: bool, unknownStreak: int, seenRun: bool }
+  const MAX_UNKNOWN = 6;  // 连续 6 次(≈9s) 未拿到有效状态 → 视为已结束
+  const DONE_HOLD_MS = 1200;   // ★ done/error 后额外驻留时间（让用户看到"完成"），随后立即收尾
+  const HARD_LIMIT_MS = 6 * 60 * 1000;  // 兜底：最长轮询 6 分钟，到时强制收尾
+  const startedAt = Date.now();
+  // ★ 本批次启动时刻（秒）：服务端 started_at 早于该值的状态属于"上一轮遗留"，必须忽略
+  const sinceSec = Date.now() / 1000 - 3;
+  // ★ 页面级代次：下载库重新渲染（重开/刷新）时递增，旧轮询检测到代次变化即自行退出，
+  //   避免旧 timer 操作新 DOM（如误收起新流程的提示）
+  window._libRenderGen = window._libRenderGen || 0;
+  const myGen = window._libRenderGen;
+  books.forEach(function (bk) { state[bk.id] = { finished: false, unknownStreak: 0, seenRun: false }; });
+
+  let _resolveDone = null;
+  const donePromise = new Promise(function (res) { _resolveDone = res; });
+
+  const timer = setInterval(async () => {
+    // ★ 页面已重新渲染 → 本批轮询自动退出（不 resolve，避免触发旧的收尾流程）
+    if (window._libRenderGen !== myGen) { clearInterval(timer); return; }
+    for (const bk of books) {
+      const st_ = state[bk.id];
+      if (st_ && st_.finished) continue;      // 已结束的书不再轮询/覆盖其提示
+      const row = document.querySelector('.lib-up-row[data-up-bid="' + bk.id + '"]');
+      if (!row) { if (st_) st_.finished = true; continue; }
+      const box = row.querySelector('.lib-up-box');
+      if (!box) { if (st_) st_.finished = true; continue; }
+
+      let st = { status: 'unknown', message: '等待任务...', percent: 0 };
+      try {
+        const r = await fetch('/api/novel/local-update-status/' + encodeURIComponent(bk.id));
+        st = await r.json();
+      } catch (e) {}
+
+      // ★ 忽略"上一轮遗留"的状态：服务端 started_at 早于本批次启动时刻 → 视为 unknown
+      if (st && st.started_at != null && Number(st.started_at) < sinceSec) {
+        st = { status: 'unknown', message: '等待任务...', percent: 0 };
+      }
+
+      const pct = st.percent || 0;
+      const isUnknown = !['running', 'queued', 'done', 'error'].includes(st.status);
+
+      // ★ 关键修复：status 会永远停留在 done/error（服务端不清理），
+      //   因此必须在首次看到 done/error 时就走收尾流程，不能延后到"下一轮"。
+      if (st.status === 'done' || st.status === 'error') {
+        st_.finished = true;
+        st_.doneAt = Date.now();   // 记录完成时刻，用于短暂驻留后收起
+        const okHtml = st.status === 'done'
+          ? '<span class="up-status-ok">完成</span>'
+          : '<span class="up-status-err">失败</span>';
+        box.innerHTML = '<div class="lib-up-bar"><div class="lib-up-fill" style="width:100%"></div></div>'
+          + '<div class="lib-up-text">' + okHtml + ' · ' + esc(st.message || '') + '</div>';
+        continue;
+      }
+
+      if (isUnknown) {
+        st_.unknownStreak++;
+        // ★ 只有"从未见过 running"时才把 unknown 当作任务未就绪；
+        //   若已见过 running，出现了 unknown 说明任务已被清理 → 直接收尾
+        if (st_.unknownStreak >= MAX_UNKNOWN || st_.seenRun) {
+          st_.finished = true;
+          st_.doneAt = Date.now();
+          box.innerHTML = '<div class="lib-up-text"><span class="up-status-ok">' + esc(doneText) + '</span></div>';
+          continue;
+        }
+      } else {
+        st_.unknownStreak = 0;
+        st_.seenRun = true;   // 已进入运行态
+      }
+
+      const statusHtml = '<span class="up-status-run">更新中</span>';
+      box.innerHTML = '<div class="lib-up-bar"><div class="lib-up-fill" style="width:' + pct + '%"></div></div>'
+        + '<div class="lib-up-text">' + statusHtml + ' · ' + esc(st.message || '') + '</div>';
+    }
+
+    // ★ 收尾判定：所有书都已 finished，且最早完成的那本已驻留满 DONE_HOLD_MS
+    const allFinished = books.every(function (bk) {
+      const st_ = state[bk.id];
+      return st_ && st_.finished;
+    });
+    const holdOk = books.every(function (bk) {
+      const st_ = state[bk.id];
+      return st_ && st_.doneAt && (Date.now() - st_.doneAt >= DONE_HOLD_MS);
+    });
+
+    // ★ 硬超时兜底：无论状态如何，超过时限一律收尾，杜绝提示永久停留
+    if ((allFinished && holdOk) || Date.now() - startedAt > HARD_LIMIT_MS) {
+      clearInterval(timer);
+      _finishInlineUpdate(books, doneText).then(function () { if (_resolveDone) _resolveDone(); });
+    }
+  }, 1500);
+
+  return donePromise;
+}
+
+// ★ 统一的"就地收尾"：刷新章节列（含移除"有更新"）、收起进度行；返回 Promise
+//   注：调用时机已由轮询保证"完成提示已驻留 DONE_HOLD_MS"，此处只做收尾，不再二次延迟
+function _finishInlineUpdate(books, doneText) {
+  doneText = doneText || '已更新完成';
+  const myGen = window._libRenderGen || 0;
+  return new Promise(function (resolve) {
+    // ★ 刷新章节列（含移除"有更新"标记），其余列保持不动
+    //   用 refresh=1 强制取最新值，避免读到更新前的缓存导致"有更新"标记残留
+    fetch('/api/novel/local-library?refresh=1')
+      .then(r => r.json())
+      .then(function (d) {
+        // ★ 期间下载库已重渲染 → 旧 DOM 不再操作（新 DOM 自带正确数据）
+        if ((window._libRenderGen || 0) !== myGen) return;
+        const fs = d.files || [];
+        const patch = [];
+        books.forEach(function (bk) {
+          const rec = fs.find(function (x) { return String(x.book_id) === String(bk.id); });
+          if (rec) {
+            patch.push({
+              book_id: bk.id,
+              downloaded: rec.downloaded,
+              total: rec.total,
+              has_update: rec.has_update
+            });
+          }
+        });
+        if (patch.length) _refreshLibraryRows(patch);
+      })
+      .catch(function () {})
+      .then(function () {
+        // ★ 代次未变才收起提示行（重渲染后旧提示行已不存在）
+        if ((window._libRenderGen || 0) === myGen) {
+          books.forEach(function (bk) { _collapseUpdateRow(bk.id, 300); });
+        }
+        resolve();
+      });
+  });
+}
+
+// 简单转义（供收尾函数复用）
+function esc0(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+  });
+}
+
+// 收起指定书籍的更新进度行（延迟 + 保证一定执行）
+// ★ 使用 per-book token：新的收起请求会作废旧的挂起 timer，避免"旧 timer 误收起新流程的提示"
+window._upRowTokens = window._upRowTokens || {};
+function _collapseUpdateRow(bookId, delay) {
+  const key = String(bookId);
+  const myToken = (window._upRowTokens[key] || 0) + 1;
+  window._upRowTokens[key] = myToken;
+  setTimeout(function () {
+    // 期间若有新的收起请求（或新流程展开），本次作废
+    if (window._upRowTokens[key] !== myToken) return;
+    const row = document.querySelector('.lib-up-row[data-up-bid="' + bookId + '"]');
+    if (!row) return;
+    row.classList.remove('show');
+    // ★ 双保险：清除内联样式并直写 display:none，避免任何 CSS 特异性/内联样式
+    //   导致"移除 .show 后仍显示"（曾因 `.library-table tr{display:block}` 覆盖而出现空框残留）
+    try { row.style.removeProperty('display'); } catch (e) {}
+    row.style.display = 'none';
+    const box = row.querySelector('.lib-up-box');
+    if (box) box.innerHTML = '';
+  }, delay || 1500);
+}
+
+// ★ 立即取消该行所有挂起的收起动作并重新展开（新流程开始时调用，防止旧 timer 抢收）
+function _openUpdateRow(bookId) {
+  const key = String(bookId);
+  window._upRowTokens[key] = (window._upRowTokens[key] || 0) + 1;
+  const row = document.querySelector('.lib-up-row[data-up-bid="' + bookId + '"]');
+  if (row) {
+    // ★ 清掉上一次收起时写入的内联 display:none，否则 .show 也压不住内联样式
+    try { row.style.removeProperty('display'); } catch (e) {}
+    row.classList.add('show');
+  }
+  return row;
+}
+
+// ══════════════════════════════════════════════════════════
+// 下载库：删除 / 批量删除 / 局部刷新
+// ══════════════════════════════════════════════════════════
+
+// ★ 就地移除某本书的行（主行 + 它的进度行），不重渲染整张表
+function _removeLibraryRow(bookId) {
+  const bid = String(bookId || '');
+  const sel = bid
+    ? 'tr[data-row-bid="' + CSS.escape(bid) + '"]'
+    : null;
+  let mainRow = sel ? document.querySelector(sel) : null;
+  if (!mainRow) return false;
+  // 相邻的进度行紧随主行之后
+  const upRow = mainRow.nextElementSibling;
+  if (upRow && upRow.classList && upRow.classList.contains('lib-up-row')) {
+    upRow.remove();
+  }
+  mainRow.remove();
+  // 更新计数
+  const tb = document.querySelector('.library-table tbody');
+  const cnt = tb ? tb.querySelectorAll('tr[data-row-bid]').length : 0;
+  const cntEl = document.querySelector('.library-count');
+  if (cntEl) cntEl.textContent = '共 ' + cnt + ' 本';
+  // 空了 → 显示空态
+  if (cnt === 0) {
+    const wrap = document.querySelector('.library-table');
+    if (wrap) {
+      wrap.insertAdjacentHTML('afterend',
+        '<p class="novel-info-msg">暂无已下载书籍（请先在下载页完成本地代理下载）</p>');
+      wrap.remove();
+    }
+  }
+  return true;
+}
+
+// ★ 删除单本：调接口成功后仅移除该行（不整页刷新）
+// ★ 用户要求：移除"删除"前的 confirm 确认弹窗，点击即删除
+async function deleteBook(key, name, rowBid) {
+  const bid = rowBid != null ? rowBid : key;
+  try {
+    const r = await fetch('/api/novel/local-delete', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({book_id: key, name: name})
+    });
+    const d = await r.json();
+    if (d.ok) {
+      // ★ 局部移除：先从 DOM 摘掉（即时反馈），再从表格核对
+      const byId = String(bid || '');
+      if (!(byId && _removeLibraryRow(byId))) {
+        // book_id 缺失时按书名兜底定位
+        const trs = document.querySelectorAll('.library-table tbody tr[data-row-bid]');
+        let hit = null;
+        trs.forEach(tr => {
+          const nm = tr.querySelector('.library-name');
+          if (nm && nm.textContent.trim() === String(name).trim()) hit = tr;
+        });
+        if (hit) {
+          const upRow = hit.nextElementSibling;
+          if (upRow && upRow.classList && upRow.classList.contains('lib-up-row')) upRow.remove();
+          hit.remove();
+          const tb = document.querySelector('.library-table tbody');
+          const cnt = tb ? tb.querySelectorAll('tr[data-row-bid]').length : 0;
+          const cntEl = document.querySelector('.library-count');
+          if (cntEl) cntEl.textContent = '共 ' + cnt + ' 本';
+        }
+      }
+      _libRefreshSelState();
+    } else {
+      alert('删除失败: ' + (d.detail || ''));
+    }
+  } catch (e) { alert('删除失败: ' + e.message); }
+}
+
+// ★ 绑定：全选 / 单选 / 单删 / 批删
+function _bindLibrarySelection(body) {
+  const checkAll = body.querySelector('#libCheckAll');
+  const checkAll2 = body.querySelector('#libCheckAll2');   // ★ 工具栏全选（移动端表头隐藏时可用）
+  const batchBtn = body.querySelector('#libBatchDelBtn');
+  const rowChecks = () => Array.from(body.querySelectorAll('.lib-row-check'));
+
+  function syncState() {
+    const all = rowChecks();
+    const sel = all.filter(c => c.checked);
+    // 选中行高亮
+    all.forEach(c => {
+      const tr = c.closest('tr');
+      if (tr) tr.classList.toggle('lib-row-selected', c.checked);
+    });
+    if (batchBtn) {
+      batchBtn.style.display = sel.length ? '' : 'none';
+      batchBtn.textContent = '删除选中 (' + sel.length + ')';
+    }
+    const allChecked = all.length > 0 && sel.length === all.length;
+    const indeterminate = sel.length > 0 && sel.length < all.length;
+    [checkAll, checkAll2].forEach(cb => {
+      if (!cb) return;
+      cb.checked = allChecked;
+      cb.indeterminate = indeterminate;
+    });
+  }
+  window._libRefreshSelState = syncState;
+
+  [checkAll, checkAll2].forEach(cb => {
+    if (!cb) return;
+    cb.addEventListener('change', function () {
+      const want = this.checked;
+      rowChecks().forEach(c => { c.checked = want; });
+      syncState();
+    });
+  });
+  rowChecks().forEach(c => c.addEventListener('change', syncState));
+
+  // 单删（事件委托）
+  body.querySelectorAll('.lib-del-one').forEach(btn => {
+    btn.addEventListener('click', function () {
+      const bid = this.getAttribute('data-bid');
+      const name = this.getAttribute('data-name') || bid;
+      deleteBook(bid, name, bid);
+    });
+  });
+
+  // 批删
+  if (batchBtn) {
+    batchBtn.addEventListener('click', async function () {
+      const sel = rowChecks().filter(c => c.checked).map(c => ({
+        book_id: c.getAttribute('data-bid'),
+        name: c.getAttribute('data-name')
+      }));
+      if (!sel.length) return;
+      // ★ 用户要求：移除批量删除的 confirm 确认弹窗，点击即删除
+      batchBtn.disabled = true;
+      batchBtn.textContent = '删除中...';
+      try {
+        const r = await fetch('/api/novel/local-delete-batch', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({items: sel})
+        });
+        const d = await r.json();
+        // ★ 局部移除已删除的行（不整页刷新）
+        (d.deleted || []).forEach(item => {
+          // deleted 存的是 name（与提交顺序对应）
+          const hit = sel.find(s => s.name === item || s.book_id === item);
+          if (hit && hit.book_id) _removeLibraryRow(hit.book_id);
+        });
+        // 兜底：book_id 缺失的按书名移除
+        (d.deleted || []).forEach(item => {
+          const trs = document.querySelectorAll('.library-table tbody tr[data-row-bid]');
+          trs.forEach(tr => {
+            const nm = tr.querySelector('.library-name');
+            if (nm && String(item) && nm.textContent.trim() === String(item).trim()) {
+              const upRow = tr.nextElementSibling;
+              if (upRow && upRow.classList && upRow.classList.contains('lib-up-row')) upRow.remove();
+              tr.remove();
+            }
+          });
+        });
+        const cntEl = document.querySelector('.library-count');
+        const tb = document.querySelector('.library-table tbody');
+        if (cntEl && tb) cntEl.textContent = '共 ' + tb.querySelectorAll('tr[data-row-bid]').length + ' 本';
+        if (d.failed && d.failed.length) {
+          alert('删除完成：成功 ' + (d.deleted_count || 0) + ' 本，失败 ' + d.failed.length + ' 本\n' +
+                d.failed.map(f => '· ' + (f.name || '?') + '：' + f.reason).join('\n'));
+        }
+        _libRefreshSelState();
+      } catch (e) {
+        alert('批量删除失败: ' + e.message);
+      } finally {
+        batchBtn.disabled = false;
+        if (batchBtn) batchBtn.textContent = '删除选中 (0)';
+        if (batchBtn) batchBtn.style.display = 'none';
+      }
+    });
+  }
+
+  syncState();
+}
+
+document.getElementById('novelLibraryBtn').addEventListener('click', showLocalLibrary);
+</script>
+</body>
+</html>

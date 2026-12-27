@@ -1,0 +1,2350 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>推送资源 — Hub文件交换</title>
+<link rel="stylesheet" href="/css/style.css?v=4.7">
+<link rel="stylesheet" href="/assets/vendor/plyr.css">
+<style>
+:root { --bg:#0a0a14; --card:#12122a; --accent:#00e5ff; --accent2:#7c4dff; --text:#eee; --muted:#7a7a9e; --green:#00e676; --red:#ff5252; --orange:#ff9100; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; line-height:1.5; }
+.list-area { padding:16px 20px; max-width:900px; margin:0 auto; }
+
+/* 全选栏 */
+.select-all-bar { display:flex; align-items:center; gap:10px; padding:8px 12px; margin-bottom:10px; background:rgba(255,255,255,.02); border-radius:8px; font-size:13px; color:var(--muted); }
+.select-all-bar input[type=checkbox] { width:18px; height:18px; accent-color:var(--accent); cursor:pointer; }
+.select-all-bar .select-count { flex:1; }
+.select-all-bar .btn-del-sel { background:var(--red); color:#fff; border:none; padding:4px 14px; border-radius:6px; cursor:pointer; font-size:12px; display:none; }
+.select-all-bar .btn-del-sel.show { display:block; }
+
+/* 资源卡片 */
+.res-card-wrap { margin-bottom:8px; }
+.resource-card { background:var(--card); border-radius:10px; overflow:hidden; border:2px solid transparent; transition:border-color .15s; }
+.resource-card.selected { border-color:var(--accent); }
+.res-card-main { display:flex; align-items:center; gap:12px; padding:14px 16px; cursor:pointer; transition:background .15s; }
+.res-card-main:hover { background:rgba(255,255,255,.03); }
+.res-card-main .cb { width:20px; height:20px; border:2px solid var(--muted); border-radius:5px; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:12px; color:transparent; }
+.resource-card.selected .cb { background:var(--accent); border-color:var(--accent); color:var(--bg); }
+.res-card-main .info { flex:1; min-width:0; }
+
+/* ─── 主行快捷操作（文字按钮，手机端友好） ── */
+
+.res-card-main .name { font-size:14px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.res-card-main .meta { font-size:12px; color:var(--muted); margin-top:3px; display:flex; gap:12px; align-items:center; }
+.res-card-main .src { color:var(--accent2); }
+.res-card-main .type-badge { font-size:10px; padding:1px 6px; border-radius:4px; background:rgba(255,255,255,.08); color:var(--muted); }
+.res-card-main .arrow { color:var(--muted); font-size:14px; flex-shrink:0; transition:transform .2s; opacity:.5; }
+.res-card-main .arrow.open { transform:rotate(90deg); }
+
+/* 详情面板 */
+.detail-panel { display:none; border-top:1px solid rgba(255,255,255,.06); padding:14px 20px 16px 52px; background:rgba(0,0,0,.15); }
+.detail-panel.open { display:block; }
+.detail-row { display:flex; align-items:flex-start; margin-bottom:8px; font-size:12px; }
+.detail-row .label { color:var(--muted); width:60px; flex-shrink:0; }
+.detail-row .value { color:var(--text); word-break:break-all; }
+.detail-row .value.url { color:var(--accent); font-family:monospace; font-size:11px; }
+.detail-actions { margin-top:10px; display:flex; gap:8px; }
+
+/* 内联下载进度（在资源卡片detail-panel下方） */
+.dl-progress-inline { border-top:1px solid rgba(255,255,255,.06); padding:10px 20px 12px 52px; background:rgba(0,0,0,.1); display:none; }
+.dl-progress-inline.show { display:block; }
+.dl-progress-inline .prog-header { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+.dl-progress-inline .prog-status { font-size:11px; font-weight:600; }
+.dl-progress-inline .prog-status.running { color:var(--accent); }
+.dl-progress-inline .prog-status.done { color:var(--green); }
+.dl-progress-inline .prog-status.error { color:var(--red); }
+.dl-progress-inline .prog-status.paused { color:var(--orange); }
+.progress-bar-wrap { height:6px; background:rgba(255,255,255,.06); border-radius:3px; overflow:hidden; margin-bottom:6px; }
+.progress-bar-fill { height:100%; background:linear-gradient(90deg,var(--accent2),var(--accent)); border-radius:3px; transition:width .3s; }
+.dl-progress-inline .prog-stats { display:flex; gap:16px; font-size:11px; color:var(--muted); flex-wrap:wrap; }
+.dl-progress-inline .prog-stats span { white-space:nowrap; }
+.dl-progress-inline .prog-actions { display:flex; gap:4px; margin-top:6px; }
+.dl-progress-inline .prog-actions button { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1); color:var(--muted); padding:2px 10px; border-radius:5px; cursor:pointer; font-size:11px; transition:none; }
+.dl-progress-inline .prog-actions button:hover { background:rgba(255,255,255,.12); color:var(--text); }
+.dl-progress-inline .prog-actions .btn-task-del:hover { background:var(--red); color:#fff; border-color:var(--red); }
+.dl-progress-inline .prog-actions .btn-task-pause:hover { background:var(--orange); color:var(--bg); border-color:var(--orange); }
+.dl-progress-inline .prog-actions .btn-task-resume:hover { background:var(--green); color:var(--bg); border-color:var(--green); }
+
+.btn-push-dl { background:var(--accent); color:var(--bg); border:none; padding:5px 12px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:600; transition:.15s; }
+.btn-push-dl:hover { opacity:.85; }
+.btn-del { background:none; border:1px solid rgba(255,255,255,.1); color:var(--muted); padding:4px 10px; border-radius:6px; cursor:pointer; font-size:13px; flex-shrink:0; transition:.2s; }
+.btn-del:hover { color:var(--red); border-color:var(--red); }
+
+/* 底部操作栏 */
+.action-bar { background:var(--card); border-radius:10px; padding:14px 18px; margin:16px 0 24px; display:flex; flex-direction:column; gap:10px; }
+.btn-download { width:100%; padding:10px 24px; border:none; border-radius:10px; cursor:pointer; font-size:15px; font-weight:600; transition:.2s; background:linear-gradient(135deg,var(--accent2),var(--accent)); color:var(--bg); }
+.btn-download:disabled { opacity:.4; cursor:not-allowed; }
+.btn-download:hover:not(:disabled) { opacity:.9; }
+.assist-opts { display:flex; flex-direction:column; gap:6px; font-size:12px; color:var(--muted); }
+.assist-opts label { display:flex; align-items:center; gap:6px; cursor:pointer; }
+.assist-help-status { font-size:11px; color:var(--accent2); }
+.prog-assist { font-size:11px; color:var(--accent2); margin-top:4px; display:flex; gap:10px; flex-wrap:wrap; }
+.prog-assist:empty { display:none; }
+.prog-assist .ext-ver { color:var(--muted); }
+.prog-assist .ext-ver.warn { color:var(--orange); }
+.prog-assist-devices { font-size:11px; color:var(--muted); margin-top:2px; display:flex; gap:8px; flex-wrap:wrap; }
+.prog-assist-devices:empty { display:none; }
+.prog-assist-devices .assist-dev { white-space:nowrap; }
+.prog-assist-devices .assist-dev.on { color:var(--green); }
+.prog-assist-devices .assist-dev.restricted { color:var(--orange); }
+.prog-bw { display:none; }
+
+
+/* 空 */
+.empty { text-align:center; padding:60px 20px; color:var(--muted); }
+.empty .icon { font-size:48px; margin-bottom:12px; }
+
+/* Toast */
+.toast-container { position:fixed; top:20px; left:50%; transform:translateX(-50%); z-index:9999; display:flex; flex-direction:column; gap:8px; }
+.toast { padding:10px 22px; border-radius:10px; font-size:13px; font-weight:600; animation:toastIn .3s; }
+.toast-ok { background:var(--green); color:var(--bg); }
+.toast-err { background:var(--red); color:#fff; }
+.toast-warn { background:var(--orange); color:var(--bg); }
+@keyframes toastIn { from{opacity:0;transform:translateY(-10px)} to{opacity:1;transform:translateY(0)} }
+
+/* ─── 播放器模态框 ────────────────────────── */
+.player-overlay {
+  position:fixed; top:0; left:0; width:100%; height:100%;
+  background:rgba(0,0,0,.85); z-index:10000; display:none;
+  align-items:center; justify-content:center; animation:fadeIn .2s;
+}
+.player-overlay.show { display:flex; }
+.player-wrap {
+  width:90%; max-width:960px; max-height:90vh;
+  background:var(--card); border-radius:14px; overflow:hidden;
+  display:flex; flex-direction:column;
+}
+.player-topbar {
+  display:flex; align-items:center; gap:10px;
+  padding:12px 18px; background:rgba(0,0,0,.2); flex-shrink:0;
+}
+.player-type-badge {
+  font-size:12px; padding:2px 10px; border-radius:999px;
+  background:rgba(124,77,255,.2); color:var(--accent2);
+}
+.player-title {
+  flex:1; font-size:14px; font-weight:500;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.player-close {
+  background:none; border:none; color:var(--muted); font-size:22px;
+  cursor:pointer; line-height:1; padding:0 4px; transition:color .15s;
+}
+.player-close:hover { color:var(--text); }
+.player-content {
+  flex:1; display:flex; align-items:center; justify-content:center;
+  min-height:200px; position:relative;
+}
+.player-video-wrap { width:100%; max-height:80vh; display:none; }
+.player-video-wrap video { width:100%; max-height:80vh; display:block; }
+.player-audio-wrap {
+  width:100%; padding:40px 20px; display:none;
+  text-align:center;
+}
+.player-audio-icon { font-size:64px; margin-bottom:16px; }
+.player-audio-name { font-size:14px; color:var(--muted); margin-bottom:16px; }
+.player-audio-wrap audio { width:100%; max-width:400px; }
+.player-loading {
+  display:none; flex-direction:column; align-items:center; gap:12px;
+  padding:60px 20px; color:var(--muted);
+}
+.player-loading.show { display:flex; }
+.player-spinner {
+  width:40px; height:40px; border:3px solid rgba(255,255,255,.1);
+  border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite;
+}
+.player-error {
+  display:none; flex-direction:column; align-items:center; gap:8px;
+  padding:60px 20px; color:var(--muted);
+}
+.player-error.show { display:flex; }
+.player-error-icon { font-size:48px; }
+.player-error-title { font-size:16px; color:var(--red); font-weight:600; }
+.player-error-msg { font-size:13px; line-height:1.6; max-width:600px; text-align:center; word-break:break-word; }
+/* ★ 1.1.23：播放失败时的兜底动作（本机直链下载 / 复制直链） */
+.player-error-actions { display:none; gap:8px; margin-top:8px; flex-wrap:wrap; justify-content:center; }
+.player-error-actions.show { display:flex; }
+.btn-direct-dl { background:linear-gradient(135deg,var(--accent2),var(--accent)); color:var(--bg); border:none; padding:7px 16px; border-radius:8px; cursor:pointer; font-size:13px; font-weight:600; }
+.btn-direct-dl:hover { opacity:.88; }
+.btn-copy-link { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); color:var(--text); padding:7px 14px; border-radius:8px; cursor:pointer; font-size:13px; }
+.btn-copy-link:hover { background:rgba(255,255,255,.12); }
+.player-image-wrap { padding:20px; display:none; }
+.player-image-wrap img { max-width:100%; max-height:70vh; border-radius:8px; }
+
+@keyframes spin { to { transform:rotate(360deg); } }
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+/* ─── 播放按钮 ────────────────────────────── */
+.btn-play {
+  background:var(--accent2); color:#fff; border:none;
+  padding:5px 12px; border-radius:6px; cursor:pointer;
+  font-size:12px; font-weight:600; transition:.15s;
+  display:inline-flex; align-items:center; gap:4px;
+}
+.btn-play:hover { opacity:.85; }
+
+/* ─── 主行快捷操作（文字按钮，手机端友好） ── */
+.row-actions {
+  display:flex; gap:4px; flex-shrink:0; margin-right:4px;
+  flex-wrap:wrap;
+}
+.row-actions button {
+  background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08);
+  color:var(--muted); padding:4px 8px; border-radius:5px;
+  cursor:pointer; font-size:11px; font-weight:500;
+  line-height:1.4; white-space:nowrap;
+  display:inline-flex; align-items:center; gap:2px;
+}
+.row-actions button:hover { background:rgba(255,255,255,.1); color:var(--text); }
+.row-actions .btn-play-sm:hover { background:var(--accent2); color:#fff; border-color:var(--accent2); }
+.row-actions .btn-dl-sm:hover { background:var(--accent); color:var(--bg); border-color:var(--accent); }
+.row-actions .btn-rename-sm:hover { background:var(--orange,#ff9100); color:#fff; border-color:var(--orange,#ff9100); }
+.row-actions .btn-del-sm:hover { background:var(--red); color:#fff; border-color:var(--red); }
+
+/* 手机端适配 */
+@media (max-width: 640px) {
+  .res-card-main { flex-wrap:wrap; }
+  .res-card-main .info { flex:1 1 auto; min-width:0; }
+  .row-actions { width:100%; margin:6px 0 0 32px; padding-top:6px; border-top:1px dashed rgba(255,255,255,.06); }
+  .row-actions button { font-size:11px; padding:3px 8px; }
+}
+
+/* ─── 编辑模态框 ───────────────────────────── */
+.edit-overlay {
+  position:fixed; top:0; left:0; width:100%; height:100%;
+  background:rgba(0,0,0,.85); z-index:10001; display:none;
+  align-items:center; justify-content:center; padding:16px;
+}
+.edit-overlay.show { display:flex; }
+.edit-wrap {
+  width:100%; max-width:560px; max-height:90vh;
+  background:var(--card); border-radius:14px; overflow:auto;
+  display:flex; flex-direction:column;
+}
+.edit-header {
+  display:flex; align-items:center; gap:10px;
+  padding:14px 18px; border-bottom:1px solid rgba(255,255,255,.08);
+  font-size:15px; font-weight:600;
+}
+.edit-body { padding:16px 18px; display:flex; flex-direction:column; gap:12px; }
+.edit-body .form-group { display:flex; flex-direction:column; gap:6px; }
+.edit-body label { font-size:12px; color:var(--muted); font-weight:500; }
+.edit-body .form-input, .edit-body select {
+  background:rgba(0,0,0,.2); border:1px solid rgba(255,255,255,.1);
+  color:var(--text); padding:8px 10px; border-radius:6px;
+  font-size:13px; outline:none; font-family:inherit;
+}
+.edit-body .form-input:focus, .edit-body select:focus { border-color:var(--accent2); }
+.edit-body textarea.form-input { resize:vertical; min-height:60px; }
+.edit-footer {
+  padding:12px 18px; border-top:1px solid rgba(255,255,255,.08);
+  display:flex; gap:8px; justify-content:flex-end;
+}
+.edit-footer button {
+  padding:8px 18px; border-radius:8px; border:none;
+  cursor:pointer; font-size:13px; font-weight:600;
+}
+.btn-edit-save { background:var(--accent); color:var(--bg); }
+.btn-edit-cancel { background:rgba(255,255,255,.08); color:var(--text); }
+
+/* ─── 直链解析栏 ──────────────────────────── */
+.url-parse-bar {
+  display:flex; align-items:center; gap:8px;
+  padding:8px 12px; margin-bottom:10px;
+  background:rgba(255,255,255,.03); border-radius:10px;
+  border:1px solid rgba(255,255,255,.06);
+}
+.url-parse-bar .form-input {
+  flex:1; background:rgba(0,0,0,.2); border:1px solid rgba(255,255,255,.08);
+  color:var(--text); padding:8px 12px; border-radius:8px; font-size:13px; outline:none;
+  transition:border-color .15s;
+}
+.url-parse-bar .form-input:focus { border-color:var(--accent2); }
+.btn-parse {
+  background:linear-gradient(135deg,var(--accent2),var(--accent));
+  color:var(--bg); border:none; padding:8px 16px; border-radius:8px;
+  cursor:pointer; font-size:13px; font-weight:600; white-space:nowrap;
+  transition:opacity .15s;
+}
+.btn-parse:hover { opacity:.85; }
+.btn-parse:disabled { opacity:.4; cursor:not-allowed; }
+.parse-status { font-size:12px; color:var(--muted); white-space:nowrap; }
+
+/* ─── 重命名按钮 ───────────────────────────── */
+.btn-rename {
+  background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1);
+  color:var(--muted); padding:4px 10px; border-radius:6px;
+  cursor:pointer; font-size:12px; transition:.15s;
+}
+.btn-rename:hover { background:rgba(255,255,255,.12); color:var(--text); }
+.inline-edit-input {
+  background:rgba(0,0,0,.3); border:1px solid var(--accent2);
+  color:var(--text); padding:3px 8px; border-radius:4px;
+  font-size:13px; width:100%; outline:none; font-family:inherit;
+}
+
+/* Plyr 适配暗色主题 */
+.plyr { --plyr-color-main:var(--accent); --plyr-video-background:#000; border-radius:0; }
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <button class="back-btn" onclick="window.location.href='/'">← 返回</button>
+  <h2>📨 推送资源下载</h2>
+</div>
+
+<div class="list-area">
+  <div id="list-section">
+    <!-- 直链地址输入栏 -->
+    <div class="url-parse-bar">
+      <input id="url-parse-input" class="form-input" placeholder="🔗 粘贴直链地址，解析后加入资源列表..." autocomplete="off">
+      <button id="url-parse-btn" class="btn-parse" onclick="parseUrl()">🔍 解析</button>
+      <span class="parse-status" id="parse-status"></span>
+    </div>
+    <div class="select-all-bar">
+      <input type="checkbox" id="select-all" onchange="toggleSelectAll()" title="全选">
+      <span class="select-count" id="count-text">共 0 个资源</span>
+      <button class="btn-del-sel" id="btn-del-sel" onclick="deleteSelectedResources()">✕ 删除任务</button>
+    </div>
+    <div id="resource-list">
+      <div class="empty"><div class="icon">📭</div><p>暂无推送资源</p><p style="font-size:12px">使用扩展端"批量推送"或"合并推送"功能将资源推送至此</p><p style="font-size:12px;margin-top:6px">📦 <a href="/extensions/rdm-extension-edge.zip" style="color:var(--accent);text-decoration:underline">下载 Edge/Chrome 扩展</a> · <a href="/extensions/rdm-extension-cors.xpi" style="color:var(--accent);text-decoration:underline">下载 Firefox 扩展</a></p></div>
+    </div>
+  </div>
+
+  <div class="action-bar">
+    <button class="btn-download" id="btn-download" disabled onclick="startAllDownloads()">⬇ 开始下载</button>
+    <div class="assist-opts">
+      <label style="display:none"><input type="checkbox" id="opt-assist-dl" onchange="saveAssistOpts()" checked> 众机加速（其他在线设备一起分担下载）</label>
+      <label><input type="checkbox" id="opt-assist-help" onchange="saveAssistOpts()" checked> 本机协助他人加速（打开本页即参与）</label>
+      <label title="完成后文件已保存到文件库（首页可下载），推送页里这一条会自动移除"><input type="checkbox" id="opt-autohide-done" onchange="saveAutoHideDone()"> 完成后自动从推送页移除</label>
+      <span class="assist-help-status" id="assist-help-status"></span>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toast-container"></div>
+
+<!-- 编辑模态框（手机端点击编辑按钮直接弹出） -->
+<div class="edit-overlay" id="edit-overlay">
+  <div class="edit-wrap">
+    <div class="edit-header">
+      <span>✏️ 编辑资源信息</span>
+      <button class="player-close" id="edit-close" style="margin-left:auto">✕</button>
+    </div>
+    <div class="edit-body">
+      <div class="form-group">
+        <label>文件名</label>
+        <input class="form-input" id="edit-filename">
+      </div>
+      <div class="form-group">
+        <label>类型</label>
+        <select class="form-input" id="edit-type">
+          <option value="video">🎬 视频 (video)</option>
+          <option value="audio">🎵 音频 (audio)</option>
+          <option value="image">🖼 图片 (image)</option>
+          <option value="other">📎 其他 (other)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>文件大小 (字节)</label>
+        <input class="form-input" id="edit-size" type="number" min="0">
+      </div>
+      <div class="form-group">
+        <label>URL</label>
+        <textarea class="form-input" id="edit-url" rows="3"></textarea>
+      </div>
+      <div class="form-group">
+        <label>来源域名</label>
+        <input class="form-input" id="edit-domain">
+      </div>
+      <div class="form-group">
+        <label>Cookie (可选)</label>
+        <textarea class="form-input" id="edit-cookie" rows="2" placeholder="用于鉴权"></textarea>
+      </div>
+    </div>
+    <div class="edit-footer">
+      <button class="btn-edit-cancel" id="edit-cancel">取消</button>
+      <button class="btn-edit-save" id="edit-save">💾 保存修改</button>
+    </div>
+  </div>
+</div>
+
+<!-- 播放器模态框 -->
+<div class="player-overlay" id="player-overlay">
+  <div class="player-wrap">
+    <div class="player-topbar">
+      <span class="player-type-badge" id="play-type-badge">🎬 视频</span>
+      <span class="player-title" id="play-title"></span>
+      <button class="player-close" id="play-close">✕</button>
+    </div>
+    <div class="player-content" id="play-content">
+      <div class="player-loading" id="play-loading">
+        <div class="player-spinner"></div>
+        <span>加载中...</span>
+      </div>
+      <div class="player-error" id="play-error">
+        <div class="player-error-icon">⚠️</div>
+        <div class="player-error-title">播放失败</div>
+        <div class="player-error-msg" id="play-error-msg">无法播放此文件</div>
+        <div class="player-error-actions" id="play-error-actions"></div>
+      </div>
+      <div class="player-video-wrap" id="play-video-wrap">
+        <video id="play-video" controls playsinline preload="auto" controlslist="nodownload"></video>
+      </div>
+      <div class="player-audio-wrap" id="play-audio-wrap">
+        <div class="player-audio-icon">🎵</div>
+        <div class="player-audio-name" id="play-audio-name"></div>
+        <audio id="play-audio" controls preload="metadata"></audio>
+      </div>
+      <div class="player-image-wrap" id="play-image-wrap">
+        <img id="play-image" alt="" loading="lazy">
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/assets/vendor/plyr.polyfilled.min.js"></script>
+<script src="/assets/vendor/hls.min.js"></script>
+<script src="/assets/vendor/mpegts.min.js"></script>
+<script>
+var apiBase = window.location.origin;
+var resources = [];
+var selected = {};
+var downloads = {};
+var detailOpen = {};
+var _player = null;
+var _playingKey = '';   // 当前正在播放的资源 key（播放失败/超时时给出「本机直链下载」）
+
+function fmtSize(b) {
+  b = Number(b); if (!b && b !== 0) return '—';
+  if (b === 0) return '0 B';
+  var i = 0, u = ['B','KB','MB','GB','TB'];
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return b.toFixed(i ? 1 : 0) + ' ' + u[i];
+}
+
+function fmtTime(s) {
+  if (!s || s <= 0 || s === Infinity) return '—';
+  if (s < 60) return Math.ceil(s) + '秒';
+  var m = Math.floor(s / 60), sec = Math.floor(s % 60);
+  return m + '分' + sec + '秒';
+}
+
+function toast(msg, type) {
+  var el = document.createElement('div');
+  el.className = 'toast toast-' + type; el.textContent = msg;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(function () { el.remove(); }, 6000);
+}
+
+function findResource(key) {
+  for (var i = 0; i < resources.length; i++) { if (resources[i].key === key) return resources[i]; }
+  return null;
+}
+
+// ─── 刷新资源列表 ────────────────────────────
+async function refresh() {
+  try {
+    var resp = await fetch(apiBase + '/api/rdm/pushed_resources');
+    var data = await resp.json();
+    resources = data.resources || [];
+    selected = {};
+    // 清理不复存在的资源对应的下载记录
+    for (var key in downloads) {
+      var found = false;
+      for (var i = 0; i < resources.length; i++) {
+        if (resources[i].key === key) { found = true; break; }
+      }
+      if (!found) {
+        if (downloads[key]._pollTimer) clearInterval(downloads[key]._pollTimer);
+        delete downloads[key];
+      }
+    }
+    detailOpen = {};
+    render();
+    // 刷新后恢复已有任务进度
+    syncDownloadProgress();
+  } catch (e) { toast('加载失败', 'err'); }
+}
+
+// ─── 恢复已有下载任务进度（页面刷新后自动接续）─
+var _syncMapBusy = false;
+async function syncDownloadProgress() {
+  if (_syncMapBusy) return;
+  _syncMapBusy = true;
+  try {
+    var mapResp = await fetch(apiBase + '/api/rdm/pushed_task_mapping');
+    var mapData = await mapResp.json();
+    var mapping = mapData.mapping || {};
+    var listResp = await fetch(apiBase + '/api/rdm/list');
+    var listData = await listResp.json();
+    var serverTasks = listData.tasks || [];
+    // ★ 兼容未加载 push_key 的旧服务端进程：扩展“确认下载”的资源 key 固定为
+    //   'ext_' + task_id，映射缺失时按前缀直接匹配服务器任务（重启后正常映射亦生效）
+    for (var fr = 0; fr < resources.length; fr++) {
+      var frk = resources[fr].key || '';
+      if (mapping[frk] || frk.indexOf('ext_') !== 0) continue;
+      var ftid = frk.slice(4);
+      for (var fj = 0; fj < serverTasks.length; fj++) {
+        if (serverTasks[fj].task_id === ftid) { mapping[frk] = ftid; break; }
+      }
+    }
+    // 遍历映射，为已有的任务恢复下载 UI
+    for (var key in mapping) {
+      if (downloads[key]) continue; // 已有进度，跳过
+      var taskId = mapping[key];
+      // 找到对应的服务器任务
+      var serverTask = null;
+      for (var j = 0; j < serverTasks.length; j++) {
+        if (serverTasks[j].task_id === taskId) { serverTask = serverTasks[j]; break; }
+      }
+      if (!serverTask) continue;
+      // ★ 已完结/已取消 → 不恢复显示（用户主动结束）
+      if (serverTask.status === 'completed' || serverTask.status === 'cancelled') continue;
+      var r = findResource(key);
+      if (!r) continue;
+      downloads[key] = {
+        status: serverTask.status,
+        progress: serverTask.progress || 0,
+        downloaded: serverTask.downloaded || 0,
+        total: serverTask.total_size || r.contentLength || 0,
+        speed: serverTask.speed || 0,
+        eta: serverTask.eta || 0,
+        merge_progress: serverTask.merge_progress || 0,
+        merge_done: serverTask.merge_done || 0,
+        merge_total: serverTask.merge_total || 0,
+        task_id: taskId,
+        filename: serverTask.filename || r.filename,
+        key: key,
+        error: serverTask.error || null,
+        assist: serverTask.assist || null,
+        _pollTimer: null
+      };
+      if (serverTask.status === 'starting' || serverTask.status === 'downloading' || serverTask.status === 'finalizing') {
+        startPolling(key);
+      }
+    }
+    render();
+  } catch(e) { /* silent */ } finally { _syncMapBusy = false; }
+}
+
+// ─── 自动检测新推送的资源 ────────────────────
+var _autoRefreshTimer = null;
+function startAutoRefresh() {
+  if (_autoRefreshTimer) return;
+  _autoRefreshTimer = setInterval(async function() {
+    try {
+      var resp = await fetch(apiBase + '/api/rdm/pushed_resources');
+      var data = await resp.json();
+      var newRes = data.resources || [];
+      // 判断是否有新资源
+      var oldKeys = {};
+      for (var i = 0; i < resources.length; i++) oldKeys[resources[i].key] = true;
+      var hasNew = false;
+      for (var i = 0; i < newRes.length; i++) {
+        if (!oldKeys[newRes[i].key]) { hasNew = true; break; }
+      }
+      if (hasNew) {
+        resources = newRes;
+        render();
+        syncDownloadProgress();
+      }
+    } catch(e) {}
+  }, 3000);
+}
+
+// ─── 进度区渲染辅助（render 与增量 patch 共用）──────────
+var _GATE_HINT_MS = 8000;    // 门控判定提示只显示 8 秒后自动消失
+var _lastRenderSig = null;   // 上次渲染的“结构签名”，相同则只做增量更新
+
+function _progStatusInfo(d) {
+  var sc = d.status === 'paused' ? 'paused' : d.status === 'error' ? 'error' : d.status === 'completed' ? 'done' : 'running';
+  var st = d.status === 'starting' ? '☁️ 提交中' :
+           d.status === 'downloading' ? ((d.assist && (d.assist.clients_usable == null ? d.assist.clients : d.assist.clients_usable) > 0) ? '☁️ 众机加速中' : '☁️ 服务器下载中') :
+           d.status === 'finalizing' ? ('🧩 合并分段 ' + (d.merge_progress != null ? d.merge_progress : 100) + '%') :
+           d.status === 'paused' ? '⏸ 已暂停' :
+           d.status === 'error' ? '✗ ' + (d.error||'失败') :
+           d.status === 'cancelled' ? '已取消' :
+           d.status === 'completed' ? '✅ 完成' : d.status;
+  return { cls: sc, txt: st };
+}
+
+function _progStatsHtml(d) {
+  if (d.status === 'finalizing') {
+    return '<span>合并分片 ' + fmtSize(d.merge_done || 0) + ' / ' + fmtSize(d.merge_total || d.total || 0) + '</span>' +
+           '<span>合并完成后自动保存到文件库</span>';
+  }
+  var h = '<span>' + fmtSize(d.downloaded) + ' / ' + fmtSize(d.total) + '</span>';
+  // ★ 总带宽：服务器 + 在线协助设备合计；括号内仅显示协助设备（除服务器外）对总带宽的提升比例
+  var asw = d.assist || null;
+  var bwTotal = (asw && asw.total_bps != null) ? (asw.total_bps || 0) : (d.speed || 0);
+  var bwAssist = (asw && asw.assist_bps != null) ? (asw.assist_bps || 0) : 0;
+  var bwServer = (asw && asw.server_bps != null) ? (asw.server_bps || 0) : Math.max(0, bwTotal - bwAssist);
+  var bwBoost = (asw && asw.boost_pct != null) ? (asw.boost_pct || 0)
+    : ((bwServer > 0 && bwAssist > 0) ? Math.round(bwAssist * 100 / bwServer) : 0);
+  if (asw && asw.segments > 0) {
+    h += '<span title="总带宽 = 服务器 + 在线协助设备（最近 6 秒实际写入服务器字节的速率）；括号内 (+N%) 为协助设备相对服务器单机带宽的提升比例 = 协助带宽 ÷ 服务器带宽 × 100%">总带宽 ' + fmtSize(bwTotal) + '/s' + (bwTotal > 0 && bwBoost > 0 ? '（+' + bwBoost + '%）' : '') + '</span>';
+  } else {
+    h += '<span title="服务器下载速度">' + fmtSize(d.speed) + '/s</span>';
+  }
+  h += '<span>剩余 ' + fmtTime(d.eta) + '</span>';
+  return h;
+}
+
+// ★ 带宽门控提示：判定结果只显示 _GATE_HINT_MS 秒后自动消失（状态记在 d 上，重绘不会重新计时）
+function _gateHintHtml(d) {
+  var a = d.assist || {};
+  if (a.gate === 'pending') {
+    d._gateShownAt = 0;
+    return '<span title="正在测量链接实际可达到的最大带宽，并与服务器入口带宽比较；只有服务器带宽更大（链接是瓶颈）时才启用众机加速">⏳ 正在判定是否启用众机加速…</span>';
+  }
+  if (a.gate !== 'on' && a.gate !== 'off') return '';
+  if (!d._gateShownAt) d._gateShownAt = Date.now();
+  if (Date.now() - d._gateShownAt > _GATE_HINT_MS) return '';
+  var gLink = (a.link_bps !== undefined) ? (a.link_bps || 0) : 0;
+  var gSmax = (a.server_max_bps !== undefined) ? (a.server_max_bps || 0) : 0;
+  if (a.gate === 'off' && a.gate_reason === 'link_saturates_server') {
+    return '<span title="链接实测最大带宽已≥服务器入口带宽的 95%，服务器带宽成为瓶颈，众机加速无法再提升速度，因此不启用">🚫 未启用众机加速：链接 ' + fmtSize(gLink) + '/s ≥ 服务器带宽 ' + fmtSize(gSmax) + '/s</span>';
+  }
+  if (a.gate === 'on' && gSmax > 0) {
+    return '<span title="服务器入口带宽大于链接实际最大带宽，链接是瓶颈，已启用众机加速让其他设备分头直连源站">✅ 已启用众机加速：链接 ' + fmtSize(gLink) + '/s &lt; 服务器带宽 ' + fmtSize(gSmax) + '/s</span>';
+  }
+  return '';
+}
+
+function _progAssistHtml(d, extVer) {
+  if (d.status === 'finalizing') return '';
+  var a = d.assist;
+  if (!a || !(a.segments > 0)) return '';
+  var aCli = a.clients || 0;
+  var aUsable = (a.clients_usable != null) ? a.clients_usable : aCli;
+  var aCliTxt = '协助设备 ' + aCli + ' 台';
+  if (aCli > 0 && aUsable < aCli) aCliTxt += '（' + (aCli - aUsable) + ' 台受限）';
+  // 本机扩展版本提示：过旧/未安装时直连百度 PCS 会 403（受限）
+  var needExtV = a.cookie_required ? ASSIST_EXT_COOKIE_MIN : ASSIST_EXT_MIN;
+  var extOk = !!extVer && assistVerCmp(extVer, needExtV) >= 0;
+  // ★ 安卓 App 内 WebView（UA 带 "; wv)"）：协助由 App 原生 AssistManager 在后台做，
+  //   页面自身没有扩展桥不参与，不能显示“未检测到扩展/未启动加速”误导用户。
+  var inAppWebView = /;\s*wv\)/i.test(navigator.userAgent || '');
+  var extTxt = extVer
+    ? ('本机扩展 v' + assistEsc(extVer) + (extOk ? '' : '（过旧，需 ≥v' + needExtV + '）'))
+    : (inAppWebView
+        ? '安卓 App 原生协助端在后台运行（无需扩展，本页面不参与协助）'
+        : '本机未检测到 RDM 扩展（手机浏览器/WebView 无法注入 Referer，阿里云盘任务请用桌面扩展或安卓 App 协助）');
+  return _gateHintHtml(d) +
+    '<span>' + aCliTxt + '</span><span>分段 ' + a.done + '/' + a.segments + '</span>' +
+    '<span>协助端完成 ' + (a.assist_done || 0) + ' · 服务器 ' + (a.server_done || 0) + '</span>' +
+    '<span class="ext-ver' + (extOk || inAppWebView ? '' : ' warn') + '" title="由 content script 读取的本机 RDM 扩展版本；旧的扩展无法直连百度 PCS（403），只能由服务器兜底下载">' + extTxt + '</span>';
+}
+
+function _progDevicesHtml(d) {
+  if (d.status === 'finalizing') return '';
+  var a = d.assist;
+  if (!a || !(a.segments > 0)) return '';
+  var devs = a.devices || [];
+  if (!devs.length) return '';
+  var devHtml = '';
+  for (var di = 0; di < devs.length && di < 5; di++) {
+    var dv = devs[di];
+    var dvCls = 'assist-dev' + (dv.online ? (dv.restricted ? ' restricted' : ' on') : '');
+    var dvState = dv.restricted ? (' · 受限（' + (a.cookie_required ? '需 Cookie 注入' : a.referer_required ? '需 Referer' : '无法直连源站') + '）') : (dv.online ? ' · 在线' : '');
+    // 本机当前带宽：优先用最近 6s 实际回传速率 rate，离线/空闲为 0（不展示各设备占比）
+    var dvRate = (dv.rate != null) ? (dv.rate || 0) : (dv.bps || 0);
+    var dvRateTxt = (dv.online && dvRate > 0) ? (' · ' + fmtSize(dvRate) + '/s') : '';
+    var dvTip = '当前带宽取最近 6 秒实际回传字节速率' + (dv.bps ? '；调度估算带宽 ' + fmtSize(dv.bps) + '/s' : '') +
+                (dv.restricted ? (a.cookie_required
+                    ? '；该源站（夸克网盘）需注入会话 Cookie，请把 RDM 扩展更新到 v' + ASSIST_EXT_COOKIE_MIN + ' 以上并重新加载，或由安卓 App（v1.1.8+）协助'
+                    : a.referer_required
+                      ? '；该源站需注入 Referer，浏览器页面无法直连（请用桌面 RDM 扩展或安卓 App 协助）'
+                      : '；该设备网络无法直连源站（400/403/CORS），已交由服务器下载；请把 RDM 扩展更新到 v' + ASSIST_EXT_MIN + ' 以上并重新加载扩展后刷新本页') : '');
+    devHtml += '<span class="' + dvCls + '" title="' + assistEsc(dvTip) + '">' + assistEsc(dv.name) + ' · ' + fmtSize(dv.bytes) + dvRateTxt + dvState + '</span>';
+  }
+  if (devs.length > 5) devHtml += '<span>+' + (devs.length - 5) + ' 台</span>';
+  return devHtml;
+}
+
+// 结构签名：资源列表 / 选中 / 展开 / 下载状态（决定 DOM 结构的部分）。相同则跳过整块重建。
+function _renderSig(extVer) {
+  var s = 'E' + extVer + '|' + resources.length + '|';
+  for (var i = 0; i < resources.length; i++) {
+    var r = resources[i];
+    s += r.key + ',' + (r.filename || '') + ',' + (r.contentLength || 0) + ',' + (r.type || '') + ',' +
+         (r.sourceDomain || '') + ',' + (r.contentType || '') + ',' + (r.url || '') + ',' +
+         (selected[r.key] ? 1 : 0) + ',' + (detailOpen[r.key] ? 1 : 0) + ';';
+  }
+  var keys = Object.keys(downloads).sort();
+  for (var j = 0; j < keys.length; j++) {
+    var d = downloads[keys[j]];
+    if (!d) continue;
+    s += 'D' + keys[j] + ',' + d.status + ',' + (d.task_id || '') + ';';
+  }
+  return s;
+}
+
+// 增量更新进度数值节点（不重建 DOM → 不闪）
+function _patchProgress(extVer) {
+  for (var key in downloads) {
+    var d = downloads[key];
+    if (!d) continue;
+    var root = document.getElementById('prog-' + key);
+    if (!root) continue;
+    var st = _progStatusInfo(d);
+    var stEl = document.getElementById('pst-' + key);
+    if (stEl) {
+      if (stEl.textContent !== st.txt) stEl.textContent = st.txt;
+      stEl.className = 'prog-status ' + st.cls;
+    }
+    var bar = document.getElementById('pbar-' + key);
+    if (bar) bar.style.width = ((d.status === 'finalizing' ? (d.merge_progress || 0) : (d.progress || 0))) + '%';
+    var stats = document.getElementById('pstats-' + key);
+    if (stats) stats.innerHTML = _progStatsHtml(d);
+    var as = document.getElementById('passist-' + key);
+    if (as) as.innerHTML = _progAssistHtml(d, extVer);
+    var dv = document.getElementById('pdev-' + key);
+    if (dv) dv.innerHTML = _progDevicesHtml(d);
+  }
+}
+
+function _syncRenderTimer() {
+  var hasActive = false;
+  var dlKeys = Object.keys(downloads);
+  for (var j = 0; j < dlKeys.length; j++) {
+    var dd = downloads[dlKeys[j]];
+    if (dd.status === 'starting' || dd.status === 'downloading' || dd.status === 'finalizing') { hasActive = true; break; }
+  }
+  if (hasActive && !render._timer) {
+    render._timer = setInterval(render, 500);
+  } else if (!hasActive && render._timer) {
+    clearInterval(render._timer); render._timer = null;
+  }
+}
+
+// ─── 统一渲染（含内联下载进度）────────────────
+function render() {
+  var list = document.getElementById('resource-list');
+  var countText = document.getElementById('count-text');
+  var btnDl = document.getElementById('btn-download');
+  var selAll = document.getElementById('select-all');
+  var btnDelSel = document.getElementById('btn-del-sel');
+
+  // 本机 RDM 扩展版本（content.js 写在 <html data-rdm-ext-version> 上；未装/旧版则无）
+  var extVer = '';
+  try { extVer = document.documentElement.getAttribute('data-rdm-ext-version') || ''; } catch (e) {}
+
+  // ★ 增量更新：结构签名未变时只刷新进度数值节点，不重建 DOM
+  //   （每 500ms 整块 innerHTML 重建会让进度条 transition 重放、文字重排 → 固定信息区闪烁）
+  var sig = _renderSig(extVer);
+  if (_lastRenderSig === sig && list && list.firstChild) {
+    _patchProgress(extVer);
+    _syncRenderTimer();
+    return;
+  }
+  _lastRenderSig = sig;
+
+  countText.textContent = '共 ' + resources.length + ' 个资源';
+
+  if (resources.length === 0) {
+    list.innerHTML = '<div class="empty"><div class="icon">📭</div><p>暂无推送资源</p><p style="font-size:12px">使用扩展端"批量推送"或"合并推送"功能将资源推送至此</p><p style="font-size:12px;margin-top:6px">📦 <a href="/extensions/rdm-extension-edge.zip" style="color:var(--accent);text-decoration:underline">下载 Edge/Chrome 扩展</a> · <a href="/extensions/rdm-extension-cors.xpi" style="color:var(--accent);text-decoration:underline">下载 Firefox 扩展</a></p></div>';
+    btnDl.disabled = true; selAll.checked = false;
+    btnDelSel.classList.remove('show');
+    return;
+  }
+
+  var selCount = Object.keys(selected).length;
+  selAll.checked = selCount > 0 && selCount === resources.length;
+  selAll.indeterminate = selCount > 0 && selCount < resources.length;
+  btnDl.disabled = selCount === 0;
+  btnDelSel.classList.toggle('show', selCount > 0);
+
+  var html = '';
+  for (var i = 0; i < resources.length; i++) {
+    var r = resources[i];
+    var isSel = selected[r.key];
+    var isOpen = detailOpen[r.key];
+    var typeLabel = r.type || 'other';
+    var typeIcon = {video:'🎬',audio:'🎵',image:'🖼',other:'📎'}[typeLabel] || '📎';
+    var d = downloads[r.key];
+
+    html += '<div class="res-card-wrap" data-key="' + r.key + '">';
+    html += '<div class="resource-card' + (isSel ? ' selected' : '') + '">';
+
+    // 主行
+    html += '<div class="res-card-main" onclick="toggleCard(\'' + r.key + '\', event)">';
+    html += '<div class="cb">' + (isSel ? '✓' : '') + '</div>';
+    html += '<span style="font-size:20px;flex-shrink:0">' + typeIcon + '</span>';
+    html += '<div class="info"><div class="name" title="' + r.filename + '">' + r.filename + '</div>';
+    html += '<div class="meta"><span>' + fmtSize(r.contentLength) + '</span><span class="type-badge">' + typeLabel + '</span><span class="src">' + (r.sourceDomain || '') + '</span></div></div>';
+    // 快捷操作按钮（文字按钮，手机端友好）
+    html += '<div class="row-actions">';
+    html += '<button class="btn-play-sm" onclick="event.stopPropagation();playResource(\'' + r.key + '\')">▶ 播放</button>';
+    html += '<button class="btn-dl-sm" onclick="event.stopPropagation();selectAndDownload(\'' + r.key + '\')">⬇ 下载</button>';
+    html += '<button class="btn-rename-sm" onclick="event.stopPropagation();editResource(\'' + r.key + '\')">✏ 编辑</button>';
+    html += '<button class="btn-del-sm" onclick="event.stopPropagation();deleteOne(\'' + r.key + '\')">删除</button>';
+    html += '</div>';
+    html += '<span class="arrow' + (isOpen ? ' open' : '') + '">▸</span>';
+    html += '</div>';
+
+    // 详情面板
+    html += '<div class="detail-panel' + (isOpen ? ' open' : '') + '" id="detail-' + r.key + '">';
+    html += '<div class="detail-row"><span class="label">文件名</span><span class="value" id="fn-detail-' + r.key + '">' + r.filename + '</span></div>';
+    html += '<div class="detail-row"><span class="label">大小</span><span class="value">' + fmtSize(r.contentLength) + '</span></div>';
+    html += '<div class="detail-row"><span class="label">类型</span><span class="value">' + (r.contentType || typeLabel) + '</span></div>';
+    html += '<div class="detail-row"><span class="label">来源</span><span class="value">' + (r.sourceDomain || '—') + '</span></div>';
+    html += '<div class="detail-row"><span class="label">URL</span><span class="value url">' + r.url + '</span></div>';
+    html += '</div>';
+
+    // ★ 内联下载进度（服务端下载，轮询进度）
+    if (d) {
+      var showProgress = d.status === 'starting' || d.status === 'downloading' || d.status === 'finalizing' ||
+                         d.status === 'paused' || d.status === 'error' ||
+                         d.status === 'completed';
+      var _st = _progStatusInfo(d);
+      html += '<div class="dl-progress-inline' + (showProgress ? ' show' : '') + '" id="prog-' + r.key + '">';
+      html += '<div class="prog-header"><span class="prog-status ' + _st.cls + '" id="pst-' + r.key + '">' + _st.txt + '</span></div>';
+      html += '<div class="progress-bar-wrap"><div class="progress-bar-fill" id="pbar-' + r.key + '" style="width:' + ((d.status === 'finalizing' ? (d.merge_progress || 0) : (d.progress || 0))) + '%"></div></div>';
+      html += '<div class="prog-stats" id="pstats-' + r.key + '">' + _progStatsHtml(d) + '</div>';
+      html += '<div class="prog-assist" id="passist-' + r.key + '">' + _progAssistHtml(d, extVer) + '</div>';
+      html += '<div class="prog-assist-devices" id="pdev-' + r.key + '">' + _progDevicesHtml(d) + '</div>';
+      html += '<div class="prog-actions">';
+      if (d.status === 'downloading') {
+        html += '<button class="btn-task-pause" onclick="event.stopPropagation();pauseServerDownload(\'' + r.key + '\')">⏸ 暂停</button>';
+        html += '<button class="btn-task-del" onclick="event.stopPropagation();cancelServerDownload(\'' + r.key + '\')">✕ 取消</button>';
+      } else if (d.status === 'paused') {
+        html += '<button class="btn-task-resume" onclick="event.stopPropagation();resumeServerDownload(\'' + r.key + '\')">▶ 继续</button>';
+        html += '<button class="btn-task-del" onclick="event.stopPropagation();cancelServerDownload(\'' + r.key + '\')">✕ 取消</button>';
+      } else if (d.status === 'error') {
+        html += '<button class="btn-task-resume" onclick="event.stopPropagation();retryServerDownload(\'' + r.key + '\')">🔄 重试</button>';
+        // ★ 1.1.23：服务器被源站限流（如迅雷 CDN 403）时，用当前设备的浏览器/下载器直接连源站
+        html += '<button class="btn-direct-dl" title="用当前设备的浏览器直接连接源站下载（绕过服务器限流）" onclick="event.stopPropagation();directDownload(\'' + r.key + '\')">🌐 本机直链下载</button>';
+        html += '<button class="btn-task-del" onclick="event.stopPropagation();deleteDownload(\'' + r.key + '\')">🗑 删除</button>';
+      } else if (d.status === 'finalizing') {
+        html += '<span style="font-size:11px;color:var(--muted)">🧩 正在合并 ' + (d._segCount || '') + '个分片，完成后自动入库…</span>';
+      } else if (d.status === 'completed') {
+        html += '<span style="font-size:11px;color:var(--green)">✅ 已保存到文件库 · <a href="/" style="color:var(--accent);text-decoration:underline">去首页下载</a></span>';
+      } else {
+        html += '<button class="btn-task-del" onclick="event.stopPropagation();deleteDownload(\'' + r.key + '\')">🗑 删除</button>';
+      }
+      html += '</div>';
+      html += '</div>';
+    } else {
+      html += '<div class="dl-progress-inline" id="prog-' + r.key + '"></div>';
+    }
+
+    html += '</div></div>';
+  }
+  list.innerHTML = html;
+
+  // 控制渲染定时器
+  _syncRenderTimer();
+}
+
+function toggleCard(key, ev) {
+  if (ev.target.closest('button,.btn-del,.btn-push-dl,.btn-task-pause,.btn-task-del,.btn-task-resume')) return;
+  if (ev.target.closest('.arrow')) {
+    detailOpen[key] = !detailOpen[key];
+    render();
+    return;
+  }
+  if (selected[key]) delete selected[key]; else selected[key] = true;
+  render();
+}
+
+function toggleSelectAll() {
+  var cb = document.getElementById('select-all');
+  selected = {};
+  if (cb.checked) {
+    for (var i = 0; i < resources.length; i++) selected[resources[i].key] = true;
+  }
+  render();
+}
+
+// ─── 删除资源 ──────────────────────────────────
+async function deleteSelectedResources() {
+  var keys = Object.keys(selected);
+  if (keys.length === 0) return;
+  if (!confirm('确定删除选中的 ' + keys.length + ' 个资源及其下载进度？')) return;
+  for (var i = 0; i < keys.length; i++) {
+    var key = keys[i];
+    var d = downloads[key];
+    if (d && d.task_id) { try { await fetch(apiBase + '/api/rdm/cancel/' + d.task_id, { method: 'POST' }); } catch(e) {} }
+    if (d && d._pollTimer) { clearInterval(d._pollTimer); }
+    delete downloads[key]; delete selected[key]; delete detailOpen[key];
+    try { await fetch(apiBase + '/api/rdm/pushed_resources/' + key, { method: 'DELETE' }); } catch(e) {}
+    for (var j = resources.length - 1; j >= 0; j--) {
+      if (resources[j].key === key) { resources.splice(j, 1); break; }
+    }
+  }
+  render(); toast('已删除 ' + keys.length + ' 个资源', 'ok');
+}
+
+async function deleteOne(key) {
+  try {
+    var d = downloads[key];
+    if (d && d.task_id) { try { await fetch(apiBase + '/api/rdm/cancel/' + d.task_id, { method: 'POST' }); } catch(e) {} }
+    if (d && d._pollTimer) { clearInterval(d._pollTimer); }
+    delete downloads[key]; delete selected[key]; delete detailOpen[key];
+    await fetch(apiBase + '/api/rdm/pushed_resources/' + key, { method: 'DELETE' });
+    for (var i = resources.length - 1; i >= 0; i--) {
+      if (resources[i].key === key) { resources.splice(i, 1); break; }
+    }
+    render();
+  } catch (e) { toast('删除失败', 'err'); }
+}
+
+// ─── 下载逻辑 ──────────────────────────────────
+
+function startAllDownloads() {
+  var keys = Object.keys(selected);
+  if (keys.length === 0) { toast('请选择资源', 'warn'); return; }
+
+  // ★ 所有文件统一提交到服务器下载
+  submitServerDownload(keys);
+  selected = {}; render();
+}
+
+async function submitServerDownload(keys) {
+  try {
+    var resp = await fetch(apiBase + '/api/rdm/pushed_download', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ keys: keys, assist: assistDownloadOn(), client_id: (typeof assistClientId !== 'undefined' ? assistClientId : '') })
+    });
+    var data = await resp.json();
+    if (!data.ok) { toast('提交下载失败', 'err'); return; }
+
+    var mapping = data.mapping || {};
+    var started = 0;
+    for (var i = 0; i < keys.length; i++) {
+      var key = keys[i];
+      var taskId = mapping[key];
+      if (!taskId) continue;
+      var r = findResource(key);
+      if (!r) continue;
+      downloads[key] = {
+        status: 'starting',
+        progress: 0,
+        downloaded: 0,
+        total: r.contentLength || 0,
+        speed: 0,
+        eta: 0,
+        task_id: taskId,
+        filename: r.filename,
+        key: key,
+        error: null,
+        _pollTimer: null
+      };
+      startPolling(key);
+      started++;
+    }
+
+    if (started > 0) {
+      toast('已提交 ' + started + ' 个文件到服务器下载', 'ok');
+      if (!render._timer) render._timer = setInterval(render, 500);
+    } else {
+      toast('没有可下载的资源', 'warn');
+    }
+  } catch (e) { toast('提交失败: ' + e.message, 'err'); }
+}
+
+function startPolling(key) {
+  var d = downloads[key];
+  if (!d || !d.task_id) return;
+
+  d._pollTimer = setInterval(async function() {
+    try {
+      var resp = await fetch(apiBase + '/api/rdm/progress/' + d.task_id);
+      var pd = await resp.json();
+      if (pd.status === 'not_found') {
+        clearInterval(d._pollTimer);
+        d._pollTimer = null;
+        d.status = 'error';
+        d.error = '任务不存在';
+        render();
+        return;
+      }
+
+      d.status = pd.status;
+      d.downloaded = pd.downloaded || 0;
+      d.total = pd.total_size || d.total;
+      d.speed = pd.speed || 0;
+      d.eta = pd.eta || 0;
+      d.progress = pd.progress || 0;
+      d.merge_progress = pd.merge_progress || 0;
+      d.merge_done = pd.merge_done || 0;
+      d.merge_total = pd.merge_total || 0;
+      d.error = pd.error || null;
+      d.assist = pd.assist || null;
+
+      if (pd.status === 'completed') {
+        clearInterval(d._pollTimer);
+        d._pollTimer = null;
+        d.progress = 100;
+        toast(d.filename + ' 下载完成，已保存到文件库', 'ok');
+        autoHideDoneTask(key);
+      } else if (pd.status === 'error' || pd.status === 'cancelled') {
+        clearInterval(d._pollTimer);
+        d._pollTimer = null;
+      }
+      render();
+    } catch(e) {}
+  }, 1000);
+}
+
+function selectAndDownload(key) {
+  selected = {}; selected[key] = true;
+  render();
+  startAllDownloads();
+}
+
+// ─── 服务端下载控制 ────────────────────────────
+async function pauseServerDownload(key) {
+  var d = downloads[key]; if (!d || !d.task_id) return;
+  d.status = 'paused'; render();  // ★ 先更新 UI
+  try { await fetch(apiBase + '/api/rdm/pause/' + d.task_id, { method: 'POST' }); } catch(e) {}
+}
+
+async function resumeServerDownload(key) {
+  var d = downloads[key]; if (!d || !d.task_id || d.status !== 'paused') return;
+  d.status = 'starting';          // ★ 先更新本地状态
+  if (d._pollTimer) clearInterval(d._pollTimer);
+  startPolling(key);              // ★ 立即启动轮询
+  render();
+  try { await fetch(apiBase + '/api/rdm/resume/' + d.task_id, { method: 'POST' }); } catch(e) {}
+}
+
+async function cancelServerDownload(key) {
+  var d = downloads[key]; if (!d) return;
+  if (d._pollTimer) { clearInterval(d._pollTimer); d._pollTimer = null; }
+  d.status = 'cancelled';
+  setTimeout(function() { delete downloads[key]; render(); }, 1500);
+  render();
+  try {
+    if (d.task_id) { await fetch(apiBase + '/api/rdm/cancel/' + d.task_id, { method: 'POST' }); }
+  } catch(e) {}
+}
+
+async function retryServerDownload(key) {
+  var d = downloads[key]; if (!d) return;
+  var r = findResource(key); if (!r) return;
+  if (d.task_id) {
+    try { await fetch(apiBase + '/api/rdm/cancel/' + d.task_id, { method: 'POST' }); } catch(e) {}
+  }
+  if (d._pollTimer) { clearInterval(d._pollTimer); d._pollTimer = null; }
+  try {
+    var resp = await fetch(apiBase + '/api/rdm/pushed_download', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ keys: [key] })
+    });
+    var data = await resp.json();
+    if (!data.ok || !data.mapping || !data.mapping[key]) {
+      d.status = 'error'; d.error = '重试提交失败'; render(); return;
+    }
+    d.task_id = data.mapping[key];
+    d.status = 'starting'; d.progress = 0; d.downloaded = 0; d.speed = 0; d.eta = 0; d.error = null;
+    startPolling(key);
+    render();
+  } catch(e) { d.status = 'error'; d.error = e.message; render(); }
+}
+
+function deleteDownload(key) {
+  var d = downloads[key];
+  if (d && d._pollTimer) { clearInterval(d._pollTimer); }
+  delete downloads[key];
+  render();
+}
+
+// ─── 完成后自动隐藏（可选）：文件已入库，把已完成条目从推送页移除 ───
+function autoHideDoneOn() {
+  var el = document.getElementById('opt-autohide-done');
+  if (el) return !!el.checked;
+  try { return localStorage.getItem('rdm_autohide_done') === '1'; } catch (e) { return false; }
+}
+function initAutoHideDone() {
+  var on = false;
+  try { on = localStorage.getItem('rdm_autohide_done') === '1'; } catch (e) {}
+  var el = document.getElementById('opt-autohide-done');
+  if (el) el.checked = on;
+}
+function saveAutoHideDone() {
+  var el = document.getElementById('opt-autohide-done');
+  if (el) { try { localStorage.setItem('rdm_autohide_done', el.checked ? '1' : '0'); } catch (e) {} }
+}
+function autoHideDoneTask(key) {
+  if (!autoHideDoneOn()) return;
+  setTimeout(async function() {
+    try {
+      var d = downloads[key];
+      if (!d || d.status !== 'completed') return;
+      if (d._pollTimer) { clearInterval(d._pollTimer); d._pollTimer = null; }
+      delete downloads[key]; delete selected[key]; delete detailOpen[key];
+      for (var i = resources.length - 1; i >= 0; i--) {
+        if (resources[i].key === key) { resources.splice(i, 1); break; }
+      }
+      try { await fetch(apiBase + '/api/rdm/pushed_resources/' + key, { method: 'DELETE' }); } catch (e) {}
+      render();
+    } catch (e) {}
+  }, 2500);
+}
+
+// ─── 众机加速：本机协助其它在线设备的分段下载 ──────
+//   每个在线页面 = 一个出口；领取分段 → 直连源站读 Range → 分块 PUT 回服务器
+//   服务器在无人接手/租约过期时自动补位，所以这里失败只是少一份助力。
+var ASSIST_CHUNK = 4 * 1024 * 1024;   // 单次 PUT 上限 4MB
+var ASSIST_FLUSH_MS = 1000;           // 每 1s 至少落一批（慢连接也推进 have，避免被服务端判定停滞）
+var ASSIST_IDLE_MS = 30000;           // 单段空闲超时：连续 30s 读不到新字节才交回（服务端 STALL 45s，让设备先交回）
+var ASSIST_MAX_TASKS = 2;             // 最多同时帮几个任务（快设备自动到 3）
+var ASSIST_INFLIGHT_MIN = 4;          // ★ 起步并行分段数（4 路：源站单连接 ~10KB/s，2 路太慢；4 路起更快进入提速区间）
+var ASSIST_INFLIGHT_MAX = 12;         // 页面 fetch 连接池上限（夸克等 CDN 走 HTTP/2，多路复用不受 6 条连接限制）
+var ASSIST_EXT_MAX = 12;              // 扩展后台连接池上限（与页面不同 NetworkIsolationKey，再 12 条）→ 合计 24
+var ASSIST_EXT_CHUNK = 256 * 1024;    // 扩展代拉分块大小：每块立即 PUT，保证 have 持续推进不被判停滞
+var ASSIST_EXT_MIN = '4.6.2';         // 扩展代拉（独立连接池）所需的最低版本
+var ASSIST_EXT_COOKIE_MIN = '4.6.5';  // 夸克网盘 CDN 需 Cookie 注入（DNR/webRequest）所需最低版本
+var ASSIST_RAMP_MS = 1200;            // ★ 每 1.2s 无错误 → 并行 +4（4→24 约 6s 爬满，旧逻辑 2.5s +2 要 20s）
+var ASSIST_DOWN_MS = 6000;            // 出错后暂停爬升 6s，并把并行 -4
+var _assistBusy = {};                 // task_id -> 在途分段数（合计）
+var _assistBusyNative = {};           // task_id -> 页面 fetch 池在途分段数
+var _assistBusyExt = {};              // task_id -> 扩展后台池在途分段数
+var _assistLaneSeq = 0;               // 池间轮询计数（页面/扩展交替）
+var _assistExtPending = {};           // 扩展代拉请求 id -> { rec, timer }
+var _assistExtSkip = {};              // task_id -> 扩展代拉失败后的冷却截止时刻（退回页面单池）
+var _assistExtSeq = 0;
+var _assistTarget = {};               // task_id -> 当前目标并行数
+var _assistUpAt = {};                 // task_id -> 上次提升并行的时刻
+var _assistDownUntil = {};            // task_id -> 出错降速后的冷却截止时刻
+var _assistPutLog = [];               // 最近 PUT 新增字节 [{t,n}]（算本机总贡献吞吐）
+var _assistSkip = {};                 // task_id -> 暂时不领该任务（本机直连源站被拒后冷却）
+var _assistNoRef = {};                // task_id -> 源站需 Referer 但本机无法注入（手机浏览器无扩展），不参与该任务
+var _assistNoCookie = {};             // task_id -> 源站需 Cookie（夸克）但本机扩展过旧/未装，不参与该任务
+var _assistLoadAt = Date.now();       // 页面脚本加载时刻（用于判定“扩展探测是否已完成”）
+var _assistSeen = {};                 // task_id -> 上次在线心跳时刻（冷却期也维持“在线”）
+var _assistTasks = [];
+var _assistSpeed = 0;                 // 本机实测「贡献吞吐」bytes/s（EWMA，上报给服务端做分配）
+var assistClientId = (function() {
+  var k = 'rdm_assist_cid', v = localStorage.getItem(k);
+  if (!v) { v = 'c' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem(k, v); }
+  return v;
+})();
+
+function assistEsc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+// 扩展版本比较（a>b 返回 1，a<b 返回 -1）
+function assistVerCmp(a, b) {
+  if (!a || !b) return 0;
+  var pa = String(a).split('.'), pb = String(b).split('.');
+  for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+    var x = parseInt(pa[i] || '0', 10) || 0, y = parseInt(pb[i] || '0', 10) || 0;
+    if (x !== y) return x > y ? 1 : -1;
+  }
+  return 0;
+}
+// 直连百度 PCS 直链（UA 替换 + CORS 注入）所需的最低扩展版本
+var ASSIST_EXT_MIN = '4.6.2';
+
+function assistDeviceLabel() {
+  var ua = navigator.userAgent || '';
+  var b = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+  var o = /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'macOS' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Linux/.test(ua) ? 'Linux' : '';
+  return (b + (o ? ' · ' + o : '')).slice(0, 40);
+}
+
+// 众机加速已隐藏并强制默认开启（旧 localStorage 里的 '0' 不再生效）
+function assistDownloadOn() { return true; }
+function assistHelpOn() { var el = document.getElementById('opt-assist-help'); return el ? el.checked : true; }
+
+function initAssistOpts() {
+  var h = localStorage.getItem('rdm_assist_help');
+  var e1 = document.getElementById('opt-assist-dl');
+  if (e1) e1.checked = true;
+  try { localStorage.setItem('rdm_assist_dl', '1'); } catch (e) {}
+  var e2 = document.getElementById('opt-assist-help'); if (e2) e2.checked = (h !== '0');
+}
+
+// 本机协助开关：关闭时立即中止在途分段（释放租约、不进入失败冷却），重新打开立刻参与
+var _assistControllers = [];
+function assistAbortAll() {
+  for (var i = 0; i < _assistControllers.length; i++) {
+    var c = _assistControllers[i];
+    try { c._manualAbort = true; c.abort(); } catch (e) {}
+  }
+  _assistControllers = [];
+}
+
+function saveAssistOpts() {
+  var e1 = document.getElementById('opt-assist-dl'), e2 = document.getElementById('opt-assist-help');
+  if (e1) e1.checked = true;
+  try { localStorage.setItem('rdm_assist_dl', '1'); } catch (e) {}
+  try { localStorage.setItem('rdm_assist_help', e2 && e2.checked ? '1' : '0'); } catch (e) {}
+  if (!assistHelpOn()) {
+    assistAbortAll();
+    _assistBusy = {};
+    _assistBusyNative = {};
+    _assistBusyExt = {};
+    var s = document.getElementById('assist-help-status'); if (s) s.textContent = '';
+  } else {
+    // 立即触发一次（不等 1.5s 轮询）让设备尽快重新上线参与协助
+    try { assistTick(); } catch (e) {}
+  }
+}
+
+function assistSetStatus(txt) {
+  var s = document.getElementById('assist-help-status');
+  if (!s) return;
+  // ★ 安卓 App 会把原生协助端状态/错误注入 window.__rdmAppAssist（如“🤝 协助中 …”或“无法连接服务器…”），
+  //   拼在页面状态栏，用户不必打开 App 面板也能看到真实协助状态
+  var app = '';
+  try { app = window.__rdmAppAssist || ''; } catch (e) {}
+  s.textContent = txt + (app ? (' · ' + app) : '');
+}
+
+// ★ 本机吞吐估计（bytes/s）：按「本段已上传字节 / 本段已用时间」做 EWMA（端到端贡献吞吐，
+//   覆盖拉取+回传两段瓶颈），上报服务端做动态配额与并行数决策。
+//   用段内耗时而不是相邻 PUT 间隔，避免空闲等待（如没领到段）把快设备误判成慢设备。
+function assistNoteSegment(bytesDone, elapsedMs) {
+  if (!(bytesDone > 0)) return;
+  var sec = Math.max((elapsedMs || 0) / 1000, 0.05);
+  var inst = bytesDone / sec;
+  if (!isFinite(inst) || inst <= 0) return;
+  _assistSpeed = _assistSpeed > 0 ? (_assistSpeed * 0.5 + inst * 0.5) : inst;
+}
+
+// 每任务并行分段数：时间驱动爬升（类似服务器端 AIMD）——
+//   起步 ASSIST_INFLIGHT_MIN(4) 段，每 ASSIST_RAMP_MS(1.2s) 无错误 +4，封顶 页面 12 + 扩展 12 = 24；
+//   出错（非租约冲突）立即 -4 并冷却 ASSIST_DOWN_MS，避免对源站/网络造成雪崩。
+function assistTargetFor(taskId, segSize, extOk) {
+  var now = Date.now();
+  var tgt = _assistTarget[taskId] || ASSIST_INFLIGHT_MIN;
+  if (!_assistUpAt[taskId]) _assistUpAt[taskId] = now;
+  var cap = ASSIST_INFLIGHT_MAX + ((extOk != null ? extOk : assistExtSupported(taskId)) ? ASSIST_EXT_MAX : 0);
+  if (now >= (_assistDownUntil[taskId] || 0) && now - _assistUpAt[taskId] >= ASSIST_RAMP_MS) {
+    tgt = Math.min(cap, tgt + 4);
+    _assistUpAt[taskId] = now;
+  }
+  _assistTarget[taskId] = tgt;
+  return tgt;
+}
+function assistTargetDown(taskId) {
+  _assistTarget[taskId] = Math.max(ASSIST_INFLIGHT_MIN, (_assistTarget[taskId] || ASSIST_INFLIGHT_MIN) - 4);
+  _assistDownUntil[taskId] = Date.now() + ASSIST_DOWN_MS;
+  _assistUpAt[taskId] = Date.now();
+}
+function assistMaxTasks() {
+  return (_assistSpeed > 12 * 1024 * 1024) ? 3 : ASSIST_MAX_TASKS;
+}
+// 本机贡献吞吐：优先用最近 6s 实际 PUT 新增字节总量（多段并发时反映真实总吞吐），
+// 回退到单段 EWMA，避免服务端把多连接设备误判成慢设备。
+function _assistNotePut(n) {
+  if (!(n > 0)) return;
+  var now = Date.now();
+  _assistPutLog.push({ t: now, n: n });
+  var cut = now - 6000;
+  while (_assistPutLog.length && _assistPutLog[0].t < cut) _assistPutLog.shift();
+  if (_assistPutLog.length > 256) _assistPutLog.splice(0, _assistPutLog.length - 256);
+}
+function assistBpsInt() {
+  var now = Date.now(), cut = now - 6000, sum = 0;
+  for (var i = 0; i < _assistPutLog.length; i++) if (_assistPutLog[i].t >= cut) sum += _assistPutLog[i].n;
+  var rate = sum / 6;
+  var v = Math.max(rate, _assistSpeed || 0);
+  return Math.round(v || 0);
+}
+
+async function assistHeartbeat(taskId, plan, segIdxs) {
+  try {
+    await fetch(apiBase + '/api/rdm/assist/' + taskId + '/heartbeat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_id: assistClientId, plan: plan || '', segments: segIdxs || [], device: assistDeviceLabel(), bps: assistBpsInt() })
+    });
+  } catch (e) {}
+}
+
+async function assistRelease(taskId, segIdx, blocked, handoff) {
+  try {
+    await fetch(apiBase + '/api/rdm/assist/' + taskId + '/release', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_id: assistClientId, segments: [segIdx], blocked: !!blocked, handoff: !!handoff, bps: assistBpsInt() })
+    });
+  } catch (e) {}
+}
+
+// ★ 扩展代拉：借助扩展后台的独立连接池（6 条）再拉一块 Range，与页面 fetch 池（6 条）叠加 → 12 并发
+var _assistExtBridgeOk = false;      // content script 发来 assist_bridge_ready 后置真
+function assistExtSupported(taskId) {
+  if (!_assistExtBridgeOk) return false;
+  if (taskId && (_assistExtSkip[taskId] || 0) > Date.now()) return false;
+  try {
+    var v = document.documentElement.getAttribute('data-rdm-ext-version') || '';
+    return !!v && assistVerCmp(v, ASSIST_EXT_MIN) >= 0;
+  } catch (e) { return false; }
+}
+// ★ 扩展能否为页面 fetch 注入 Referer：DNR/webRequest 规则（≥v4.6.1）在浏览器网络层生效，
+//   不依赖 4.6.2 的 assist_fetch 桥，所以只看 content script 写入的版本属性（桥未就绪也能用）。
+function assistExtRefererOk() {
+  try {
+    var v = document.documentElement.getAttribute('data-rdm-ext-version') || '';
+    return !!v && assistVerCmp(v, '4.6.1') >= 0;
+  } catch (e) { return false; }
+}
+// ★ 扩展探测是否已有结论：拿到版本属性 = 有扩展；加载 6s 仍无属性 = 没有扩展（手机浏览器/WebView）。
+//   避免页面刚刷新、content script 还没注入时把“未探测”误判成“无扩展”而冷却 10 分钟。
+function assistExtProbed() {
+  try {
+    if (document.documentElement.getAttribute('data-rdm-ext-version')) return true;
+  } catch (e) {}
+  return (Date.now() - _assistLoadAt) > 6000;
+}
+
+try {
+  window.addEventListener('message', function(ev) {
+    try {
+      if (ev.source !== window) return;
+      var d = ev.data;
+      if (!d || typeof d !== 'object') return;
+      if (d.__rdm === 'assist_bridge_ready') {
+        if (!_assistExtBridgeOk) {
+          _assistExtBridgeOk = true;
+          try { if (typeof render === 'function') render(); } catch (e1) {}
+        }
+        return;
+      }
+      if (d.__rdm !== 'assist_fetch_result') return;
+      var p = _assistExtPending[d.id];
+      if (!p) return;
+      var rec = p.rec;
+      if (d.ok && d.b64) {
+        var bin = atob(d.b64);
+        var len = bin.length, u8 = new Uint8Array(len);
+        for (var i = 0; i < len; i++) u8[i] = bin.charCodeAt(i);
+        rec._resolve({ data: u8, status: d.status });
+      } else {
+        var err = new Error(d.error || ('HTTP ' + (d.status || '?')));
+        err.status = d.status || 0;
+        rec._reject(err);
+      }
+    } catch (e) {}
+  });
+} catch (e) {}
+
+var _assistExtPingAt = 0;
+function assistPingExt() {
+  var now = Date.now();
+  if (_assistExtBridgeOk || now - _assistExtPingAt < 3000) return;
+  _assistExtPingAt = now;
+  try { window.postMessage({ __rdm: 'assist_bridge_ping' }, location.origin); } catch (e) {}
+}
+
+function assistExtFetch(url, start, end, seg) {
+  var id = 'e' + (++_assistExtSeq) + '_' + Date.now();
+  var rec = { id: id };
+  var auth = {
+    cookies: (seg && seg.cookies) || '', referer: (seg && seg.referer) || '', userAgent: (seg && seg.userAgent) || ''
+  };
+  rec.promise = new Promise(function(resolve, reject) {
+    var settled = false;
+    rec._resolve = function(v) {
+      if (settled) return; settled = true;
+      var p = _assistExtPending[id]; if (p && p.timer) clearTimeout(p.timer); delete _assistExtPending[id];
+      resolve(v);
+    };
+    rec._reject = function(e) {
+      if (settled) return; settled = true;
+      var p = _assistExtPending[id]; if (p && p.timer) clearTimeout(p.timer); delete _assistExtPending[id];
+      reject(e);
+    };
+    _assistExtPending[id] = { rec: rec, timer: setTimeout(function() { rec._reject(new Error('ext timeout')); }, 90000) };
+    try {
+      window.postMessage({ __rdm: 'assist_fetch', id: id, url: url, start: start, end: end,
+        cookies: auth.cookies, referer: auth.referer, userAgent: auth.userAgent }, location.origin);
+    } catch (e) { rec._reject(e); }
+  });
+  rec.abort = function() {
+    try { window.postMessage({ __rdm: 'assist_fetch_abort', id: id }, location.origin); } catch (e) {}
+    rec._reject(new Error('aborted'));
+  };
+  return rec;
+}
+
+// ★ 夸克网盘 CDN 鉴权：服务器在 claim 的每段里下发最小会话 Cookie（__puus/__pus）。
+//   浏览器 fetch 禁止手动设 Cookie，需由 RDM 扩展在网络层（DNR / webRequest）注入；
+//   页面与扩展两个 fetch 池都会自动带上。仅对 quark.cn 域名生效。
+var _assistAuthSig = {};      // host -> 已安装的签名
+var _assistAuthSeq = 0;
+var _assistAuthPending = {};  // id -> finish(ok)
+try {
+  window.addEventListener('message', function(ev) {
+    try {
+      if (ev.source !== window) return;
+      var d = ev.data;
+      if (!d || d.__rdm !== 'assist_auth_result') return;
+      var p = _assistAuthPending[d.id];
+      if (p) p.finish(!!d.ok);
+    } catch (e) {}
+  });
+} catch (e) {}
+
+function assistExtCookieOk() {
+  try {
+    var v = document.documentElement.getAttribute('data-rdm-ext-version') || '';
+    return !!v && assistVerCmp(v, ASSIST_EXT_COOKIE_MIN) >= 0;
+  } catch (e) { return false; }
+}
+
+function assistAuthInstall(seg) {
+  if (!seg || !seg.cookies) return Promise.resolve();
+  var host = '';
+  try { host = (new URL(seg.url)).hostname.toLowerCase(); } catch (e) { return Promise.resolve(); }
+  if (!(host === 'quark.cn' || /\.quark\.cn$/.test(host))) return Promise.resolve();
+  var sig = host + '|' + seg.cookies + '|' + (seg.referer || '') + '|' + (seg.userAgent || '');
+  if (_assistAuthSig[host] === sig) return Promise.resolve();
+  if (!_assistExtBridgeOk) return Promise.resolve();
+  return new Promise(function(resolve) {
+    var id = 'a' + (++_assistAuthSeq) + '_' + Date.now();
+    var done = false;
+    var finish = function(ok) {
+      if (done) return; done = true;
+      var p = _assistAuthPending[id];
+      if (p && p.timer) clearTimeout(p.timer);
+      delete _assistAuthPending[id];
+      if (ok) _assistAuthSig[host] = sig;
+      resolve();
+    };
+    _assistAuthPending[id] = { finish: finish, timer: setTimeout(function() { finish(false); }, 2000) };
+    try {
+      window.postMessage({ __rdm: 'assist_auth', id: id, url: seg.url, cookies: seg.cookies,
+        referer: seg.referer || '', userAgent: seg.userAgent || '' }, location.origin);
+    } catch (e) { finish(false); }
+  });
+}
+
+async function assistPut(taskId, plan, seg, offset, body) {
+  await assistHeartbeat(taskId, plan, [seg.idx]);
+  var url = apiBase + '/api/rdm/assist/' + taskId + '/segment/' + seg.idx +
+            '?client_id=' + encodeURIComponent(assistClientId) +
+            '&offset=' + offset + '&plan=' + encodeURIComponent(plan || '');
+  var resp = await fetch(url, { method: 'PUT', body: body });
+  if (resp.status === 409) {
+    // 租约被服务器接管 / 已换人：不是本机失败，直接换下一段即可
+    var le = new Error('lease-lost'); le.leaseLost = true; throw le;
+  }
+  if (!resp.ok) throw new Error('PUT HTTP ' + resp.status);
+  var d = await resp.json();
+  if (!d.ok) throw new Error(d.error || 'PUT 失败');
+  return d;
+}
+
+async function assistPullSegment(taskId, plan, seg, lane) {
+  if (lane === 'ext') return assistPullSegmentExt(taskId, plan, seg);
+  // ★ 夸克 CDN 需会话 Cookie：扩展 < v4.6.5 无法注入 → 本机不参与该任务（不刷 403）
+  if (seg && seg.cookies && !assistExtCookieOk()) {
+    _assistNoCookie[taskId] = Date.now();
+    _assistSkip[taskId] = Date.now() + 600000;
+    try { await assistRelease(taskId, seg.idx, false); } catch (e0) {}
+    _assistBusyNative[taskId] = Math.max(0, (_assistBusyNative[taskId] || 1) - 1);
+    _assistBusy[taskId] = Math.max(0, (_assistBusy[taskId] || 1) - 1);
+    assistKickSoon();
+    return;
+  }
+  var ac = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  if (ac) _assistControllers.push(ac);
+  var expired = false;
+  // ★ 空闲超时（不是固定时长）：只要还有新字节进来就不断续期，避免正常慢段被强行打断；
+  //   连续 ASSIST_IDLE_MS 没有任何进展才放弃本段，把已读部分落盘后交回。
+  var idleTimer = null;
+  function bumpIdle() {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(function() {
+      expired = true;
+      try { if (ac) ac.abort(); } catch (e) {}
+    }, ASSIST_IDLE_MS);
+  }
+  bumpIdle();
+  var startOffset = Math.max(0, Number(seg.offset) || 0);
+  var offset = startOffset;
+  var tSegStart = Date.now();
+  var parts = [], partLen = 0;
+  try {
+    if (offset >= seg.size) return;   // 该段已由之前的设备拉完但未标记 done
+    // ★ 夸克网盘：先让扩展给该 CDN 域名装 Cookie/Referer/UA 注入规则（页面 fetch 不能设 Cookie）
+    await assistAuthInstall(seg);
+    // ★ 从服务器记录的 have 起续拉（不重下之前设备已落盘的前缀）
+    // ★ 默认不发 Referer（百度 PCS 等源站对 Hub Referer 直接 403）；
+    //   阿里云盘 OSS 直链签名把 Referer 计入，浏览器禁止页面自定义 Referer 头，
+    //   由 RDM 扩展（≥v4.6.1）的 DNR / webRequest 规则统一补 https://www.aliyundrive.com/。
+    var resp = await fetch(seg.url, {
+      headers: { 'Range': 'bytes=' + (seg.start + startOffset) + '-' + (seg.end - 1) },
+      referrerPolicy: 'no-referrer',
+      credentials: 'omit',
+      cache: 'no-store',
+      signal: ac ? ac.signal : undefined
+    });
+    if (resp.status !== 206) throw new Error('源站不支持 Range/被拒: HTTP ' + resp.status);
+    if (!resp.body) throw new Error('No stream');
+    var reader = resp.body.getReader();
+    var lastBeat = Date.now(), lastFlush = Date.now();
+    while (true) {
+      var r = await reader.read();
+      if (r.done) break;
+      bumpIdle();
+      parts.push(r.value); partLen += r.value.length;
+      var nowMs = Date.now();
+      if (nowMs - lastBeat > 3000) {
+        lastBeat = nowMs;
+        await assistHeartbeat(taskId, plan, [seg.idx]);
+      }
+      // ★ 每 1s 只要有数据就落盘（不再等 256KB）：慢连接也能持续推进 have，
+      //   避免服务端 STALL_TIMEOUT(8s) 误判停滞而接管
+      if (partLen >= ASSIST_CHUNK || (partLen > 0 && nowMs - lastFlush >= ASSIST_FLUSH_MS)) {
+        var blob = new Blob(parts); parts = []; partLen = 0; lastFlush = nowMs;
+        await assistPut(taskId, plan, seg, offset, blob);
+        offset += blob.size;
+        _assistNotePut(blob.size);
+        assistNoteSegment(offset - startOffset, Date.now() - tSegStart);
+      }
+    }
+    if (partLen > 0) {
+      var tail = new Blob(parts); parts = []; partLen = 0;
+      await assistPut(taskId, plan, seg, offset, tail);
+      offset += tail.size;
+      _assistNotePut(tail.size);
+      assistNoteSegment(offset - startOffset, Date.now() - tSegStart);
+    }
+    if (offset < seg.size) throw new Error('短读 ' + offset + '/' + seg.size);
+  } catch (e) {
+    if (ac && ac._manualAbort) {
+      // 用户关闭本机协助：直接归还分段（不写剩余内存数据、不进入失败冷却）
+      await assistRelease(taskId, seg.idx, false);
+    } else if (e && e.leaseLost) {
+      // 服务器已接管（或已由别的设备完成）：直接放弃本段，不记失败
+    } else if (expired) {
+      // ★ 连续 20s 无新字节：把已在内存里的数据先落盘（have 前进），再交回让更快设备/服务器接力
+      assistTargetDown(taskId);
+      try {
+        if (partLen > 0) {
+          var b = new Blob(parts);
+          await assistPut(taskId, plan, seg, offset, b);
+          offset += b.size;
+          _assistNotePut(b.size);
+          assistNoteSegment(offset - startOffset, Date.now() - tSegStart);
+        }
+      } catch (e2) {}
+      await assistRelease(taskId, seg.idx, false, true);
+    } else {
+      var emsg = String((e && e.message) || e);
+      // 403/401/CORS/不支持 Range：本机浏览器直连源站不可行（如百度 PCS 需要 UA=pan.baidu.com，
+      // 没装/没更新 RDM 扩展时改不了 UA）。长冷却，避免每轮重试刷 403 日志。
+      var hard = /HTTP\s*(400|401|403|405|416)|Failed to fetch|NetworkError|CORS|短读|不支持 Range/i.test(emsg);
+      // ★ 源站需 Referer（阿里云盘 OSS 签名计入）且本机没有能注入 Referer 的扩展（手机浏览器/WebView）：
+      //   这是“本机帮不上这个任务”，不是网络受限 → release 不带 blocked（不显示「受限」），
+      //   本地记 _assistNoRef 后不再参与该任务（也不发心跳），10 分钟后再试一次。
+      if (seg.referer && !assistExtRefererOk()) {
+        _assistNoRef[taskId] = Date.now();
+        _assistSkip[taskId] = Date.now() + 600000;
+        await assistRelease(taskId, seg.idx, false);
+      } else {
+        // 非硬失败（偶发断流/超时）只短冷却 3s，避免整机长时间不参与；并降并发避免雪崩
+        _assistSkip[taskId] = Date.now() + (hard ? 600000 : 3000);
+        if (!hard) assistTargetDown(taskId);
+        await assistRelease(taskId, seg.idx, hard);
+      }
+    }
+  } finally {
+    if (idleTimer) clearTimeout(idleTimer);
+    if (ac) {
+      var ci = _assistControllers.indexOf(ac);
+      if (ci >= 0) _assistControllers.splice(ci, 1);
+    }
+    _assistBusyNative[taskId] = Math.max(0, (_assistBusyNative[taskId] || 1) - 1);
+    _assistBusy[taskId] = Math.max(0, (_assistBusy[taskId] || 1) - 1);
+    // ★ 段结束（完成/交回/失败）后立即尝试领下一段，不等 1.5s 轮询，消除设备段间空档
+    assistKickSoon();
+  }
+}
+
+// ★ 扩展后台通道：分块（256KB）通过扩展 service worker 拉取（独立连接池），每块立即 PUT
+//   与页面 fetch 池叠加，单机并发 6 → 12，直连源站聚合吞吐约翻倍。
+async function assistPullSegmentExt(taskId, plan, seg) {
+  var ctrl = {
+    _manualAbort: false,
+    abort: function() {
+      ctrl._cancelled = true;
+      if (ctrl._cur) { try { ctrl._cur.abort(); } catch (e) {} }
+    }
+  };
+  _assistControllers.push(ctrl);
+  var idleTimer = null;
+  function bumpIdle() {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(function() { ctrl._cancelled = true; if (ctrl._cur) { try { ctrl._cur.abort(); } catch (e) {} } }, ASSIST_IDLE_MS);
+  }
+  bumpIdle();
+  var startOffset = Math.max(0, Number(seg.offset) || 0);
+  var offset = startOffset;
+  var tSegStart = Date.now();
+  var idleOut = false;
+  try {
+    if (offset >= seg.size) return;
+    // ★ 夸克网盘：先让后台装好 Cookie/Referer/UA 注入规则（每块 fetch 都会带到）
+    await assistAuthInstall(seg);
+    var lastBeat = Date.now();
+    while (offset < seg.size) {
+      if (ctrl._cancelled) { idleOut = !ctrl._manualAbort; break; }
+      var absStart = seg.start + offset;
+      var absEnd = Math.min(seg.end - 1, absStart + ASSIST_EXT_CHUNK - 1);
+      var req = assistExtFetch(seg.url, absStart, absEnd, seg);
+      ctrl._cur = req;
+      var res = await req.promise;
+      ctrl._cur = null;
+      if (ctrl._cancelled) { idleOut = !ctrl._manualAbort; break; }
+      var u8 = res && res.data;
+      if (!u8 || !u8.length) throw new Error('短读 扩展代拉空数据');
+      bumpIdle();
+      var blob = new Blob([u8]);
+      await assistPut(taskId, plan, seg, offset, blob);
+      offset += u8.length;
+      _assistNotePut(u8.length);
+      assistNoteSegment(offset - startOffset, Date.now() - tSegStart);
+      if (Date.now() - lastBeat > 3000) {
+        lastBeat = Date.now();
+        await assistHeartbeat(taskId, plan, [seg.idx]);
+      }
+    }
+    if (offset < seg.size) {
+      if (idleOut) {
+        assistTargetDown(taskId);
+        await assistRelease(taskId, seg.idx, false, true);
+      } else {
+        await assistRelease(taskId, seg.idx, false);
+      }
+    }
+  } catch (e) {
+    if (ctrl._manualAbort) {
+      await assistRelease(taskId, seg.idx, false);
+    } else if (e && e.leaseLost) {
+      // 服务器已接管：直接放弃本段
+    } else if (ctrl._cancelled) {
+      assistTargetDown(taskId);
+      await assistRelease(taskId, seg.idx, false, true);
+    } else {
+      var emsg = String((e && e.message) || e);
+      var hard = /HTTP\s*(400|401|403|405|416)|Failed to fetch|NetworkError|CORS|短读|不支持 Range/i.test(emsg);
+      if (hard) {
+        // 扩展代拉通道失败（如 Referer/UA 规则没生效）：只停用扩展池 10 分钟，页面池照常工作，
+        // 不要把整个任务拉黑（页面 fetch 可能仍然可用）
+        _assistExtSkip[taskId] = Date.now() + 600000;
+      } else {
+        _assistSkip[taskId] = Date.now() + 3000;
+        assistTargetDown(taskId);
+      }
+      await assistRelease(taskId, seg.idx, false);
+    }
+  } finally {
+    if (idleTimer) clearTimeout(idleTimer);
+    var ci = _assistControllers.indexOf(ctrl);
+    if (ci >= 0) _assistControllers.splice(ci, 1);
+    _assistBusyExt[taskId] = Math.max(0, (_assistBusyExt[taskId] || 1) - 1);
+    _assistBusy[taskId] = Math.max(0, (_assistBusy[taskId] || 1) - 1);
+    assistKickSoon();
+  }
+}
+
+var _assistTickBusy = false, _assistTickAgain = false, _assistKickTimer = null;
+function assistKickSoon() {
+  if (_assistKickTimer) return;
+  _assistKickTimer = setTimeout(function() {
+    _assistKickTimer = null;
+    if (assistHelpOn()) assistTick();
+  }, 50);
+}
+
+async function assistTick() {
+  if (!assistHelpOn()) return;
+  assistPingExt();
+  if (_assistTickBusy) { _assistTickAgain = true; return; }
+  _assistTickBusy = true;
+  try {
+    var resp = await fetch(apiBase + '/api/rdm/assist/tasks');
+    var data = await resp.json();
+    var tasks = data.tasks || [];
+    _assistTasks = tasks;
+    if (tasks.length > 0) {
+      var cli = 0; for (var k = 0; k < tasks.length; k++) cli = Math.max(cli, tasks[k].clients || 0);
+      assistSetStatus('可协助：' + tasks.length + ' 个任务，当前在线设备 ' + cli + ' 台');
+    } else {
+      assistSetStatus('');
+    }
+    if (tasks.length === 0) { _assistBusy = {}; _assistSeen = {}; return; }
+    var alive = {};
+    for (var i = 0; i < tasks.length; i++) alive[tasks[i].task_id] = 1;
+    for (var b in _assistBusy) { if (!alive[b]) { delete _assistBusy[b]; delete _assistBusyNative[b]; delete _assistBusyExt[b]; } }
+    for (var b2 in _assistSkip) { if (!alive[b2] || _assistSkip[b2] < Date.now()) delete _assistSkip[b2]; }
+    for (var b6 in _assistNoRef) { if (!alive[b6]) delete _assistNoRef[b6]; }
+    for (var b7 in _assistNoCookie) { if (!alive[b7]) delete _assistNoCookie[b7]; }
+    for (var b5 in _assistExtSkip) { if (!alive[b5] || _assistExtSkip[b5] < Date.now()) delete _assistExtSkip[b5]; }
+    for (var b3 in _assistSeen) { if (!alive[b3]) delete _assistSeen[b3]; }
+    for (var b4 in _assistTarget) { if (!alive[b4]) { delete _assistTarget[b4]; delete _assistUpAt[b4]; delete _assistDownUntil[b4]; } }
+    if (tasks.length > 0) {
+      var cli = 0, skipN = 0;
+      for (var k = 0; k < tasks.length; k++) {
+        cli = Math.max(cli, tasks[k].clients || 0);
+        if (_assistSkip[tasks[k].task_id] && !_assistNoCookie[tasks[k].task_id]) skipN++;
+      }
+      var stTxt = '可协助：' + tasks.length + ' 个任务，当前在线设备 ' + cli + ' 台';
+      if (/;\s*wv\)/i.test(navigator.userAgent || '')) {
+        // ★ App 内 WebView：页面本身不参与协助（无扩展桥），由 App 原生 AssistManager 负责
+        stTxt += ' · 协助由安卓 App 原生协助端在后台完成';
+      } else {
+        var noRefN = 0;
+        for (var k2 = 0; k2 < tasks.length; k2++) if (_assistNoRef[tasks[k2].task_id]) noRefN++;
+        if (noRefN > 0) stTxt += ' · 该源站需注入 Referer，本机浏览器无法直连 ' + noRefN + ' 个任务（请用桌面 RDM 扩展或安卓 App 协助）';
+        var noCkN = 0;
+        for (var k3 = 0; k3 < tasks.length; k3++) if (_assistNoCookie[tasks[k3].task_id]) noCkN++;
+        if (noCkN > 0) stTxt += ' · 夸克任务需注入 Cookie，请把 RDM 扩展更新到 v' + ASSIST_EXT_COOKIE_MIN + ' 并刷新本页（或由安卓 App 协助）';
+        if (skipN > 0) stTxt += ' · 本机无法直连 ' + skipN + ' 个任务的源站（更新 RDM 扩展后刷新页面即可）';
+      }
+      assistSetStatus(stTxt);
+    }
+
+    // ★ 优先帮“待领分段最多（最缺人手）”的任务，多任务按需求排序而不是固定顺序
+    var ordered = tasks.slice().sort(function(a, b) {
+      return ((b.seg_open || 0) + (b.seg_leased || 0) * 0.1) - ((a.seg_open || 0) + (a.seg_leased || 0) * 0.1);
+    });
+    var maxT = assistMaxTasks();
+    for (var j = 0; j < ordered.length && j < maxT; j++) {
+      var t = ordered[j];
+      if (_assistSkip[t.task_id]) {
+        // 冷却期（本机直连源站受限）：仍维持“在线”心跳，让页面能显示「在线 · 受限」而不是 0 台
+        // ★ 但“源站需 Referer 而本机无法注入”不在此列：发了心跳会被服务器当成可用设备空等
+        if (_assistNoRef[t.task_id] || _assistNoCookie[t.task_id]) continue;
+        if (Date.now() - (_assistSeen[t.task_id] || 0) > 5000) {
+          _assistSeen[t.task_id] = Date.now();
+          assistHeartbeat(t.task_id, t.plan || '', []);
+        }
+        continue;
+      }
+      // ★ 夸克等需 Cookie 的源站：扩展 < v4.6.5 无法注入 → 本机不参与（也不发心跳）
+      if (t.cookie_required && !assistExtCookieOk()) {
+        _assistNoCookie[t.task_id] = Date.now();
+        _assistSkip[t.task_id] = Date.now() + 600000;
+        continue;
+      }
+      var busy = _assistBusy[t.task_id] || 0;
+      var segSize = t.seg_size_est || (t.seg_total > 0 ? (t.total_size / t.seg_total) : 0) || 0;
+      var extOk = assistExtSupported(t.task_id);
+      var target = assistTargetFor(t.task_id, segSize, extOk);   // ★ 时间驱动爬升的并行数（页面池 6 + 扩展池 6 = 12）
+      var capNative = ASSIST_INFLIGHT_MAX;
+      var capExt = extOk ? ASSIST_EXT_MAX : 0;
+      var busyNative = _assistBusyNative[t.task_id] || 0;
+      var busyExt = _assistBusyExt[t.task_id] || 0;
+      var want = Math.min(target, capNative + capExt) - busy;
+      if (want <= 0) continue;
+      var roomNative = Math.max(0, capNative - busyNative);
+      var roomExt = Math.max(0, capExt - busyExt);
+      var ask = Math.min(want, roomNative + roomExt);
+      if (ask <= 0) continue;
+      if (t.seg_total <= 0) { await assistHeartbeat(t.task_id, t.plan || '', []); continue; }
+      var claimResp = await fetch(apiBase + '/api/rdm/assist/' + t.task_id + '/claim', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client_id: assistClientId, limit: ask, plan: t.plan || '', device: assistDeviceLabel(), bps: assistBpsInt() })
+      });
+      var cd = await claimResp.json();
+      if (!cd.ok) continue;
+      var segs = cd.segments || [];
+      for (var s = 0; s < segs.length; s++) {
+        // 两个连接池交替使用：页面 fetch（6 条）+ 扩展后台（6 条），谁还有空位用谁
+        var rn = Math.max(0, capNative - (_assistBusyNative[t.task_id] || 0));
+        var re = Math.max(0, capExt - (_assistBusyExt[t.task_id] || 0));
+        var useExt = false;
+        if (re > 0 && rn > 0) useExt = ((_assistLaneSeq++ % 2) === 0);
+        else if (re > 0) useExt = true;
+        if (useExt) _assistBusyExt[t.task_id] = (_assistBusyExt[t.task_id] || 0) + 1;
+        else _assistBusyNative[t.task_id] = (_assistBusyNative[t.task_id] || 0) + 1;
+        _assistBusy[t.task_id] = (_assistBusy[t.task_id] || 0) + 1;
+        assistPullSegment(t.task_id, cd.plan || t.plan || '', segs[s], useExt ? 'ext' : 'native');
+      }
+    }
+  } catch (e) {
+  } finally {
+    _assistTickBusy = false;
+    if (_assistTickAgain) { _assistTickAgain = false; setTimeout(assistTick, 30); }
+  }
+}
+
+initAssistOpts();
+initAutoHideDone();
+setInterval(assistTick, 1500);
+
+// 扩展版本标记就绪（content script 注入 / 扩展重载）→ 刷新一次显示
+try {
+  window.addEventListener('rdm-ext-ready', function() { try { render(); } catch (e) {} });
+} catch (e) {}
+
+refresh();
+startAutoRefresh();
+// ★ 定时重扫 任务映射：扩展端“确认下载”的资源（或页面未刷新时新建的任务）
+//   推送到 pushed_resources 后，自动接上进度条与暂停/取消操作
+setInterval(syncDownloadProgress, 3000);
+
+// ─── 实时播放 ──────────────────────────────────
+
+function playResource(key) {
+  var r = findResource(key);
+  if (!r) { toast('资源不存在', 'err'); return; }
+
+  var proxyUrl = apiBase + '/api/rdm/proxy_play/' + key;
+  var fn = r.filename || '';
+  var url = r.url || '';
+  var ct = (r.contentType || '').toLowerCase();
+  // 从 URL 参数和 contentType 检测实际格式（优先级高于文件名后缀）
+  var isMp4 = /\.mp4($|\?)/i.test(fn) || /fext=mp4/i.test(url) || /mtp=video_mp4/i.test(url) ||
+              ct === 'video/mp4' || ct === 'binary/octet-stream' && /\.mp4/i.test(url);
+  var isTS  = /\.ts($|\?)/i.test(fn) || /mtp=video_mpegts/i.test(url) || /mtp=video_mp2t/i.test(url) ||
+              ct === 'video/mp2t';
+  var isM3u8 = /\.m3u8($|\?)/i.test(fn) || /fext=m3u8/i.test(url) ||
+               ct === 'application/vnd.apple.mpegurl';
+  // ★ URL 参数通用视频检测（迅雷 mtp=video_x_matroska 等）
+  var isMtpVideo = /mtp=video_/i.test(url);
+  // 如果 URL 参数表明是 MP4/TS，即使文件名是 .m3u8 也不要当作 HLS
+  if (isMp4 || isMtpVideo) isM3u8 = false;
+  if (isTS) isM3u8 = false;
+  var isVideo = r.type === 'video' || isMp4 || isTS || isM3u8 || isMtpVideo ||
+                /\.(mp4|webm|ogv|m4v|mov|mkv|ts|avi|wmv|flv)$/i.test(fn);
+  var isAudio = r.type === 'audio' || /\.(mp3|wav|flac|aac|ogg|m4a|opus|wma)$/i.test(fn);
+  var isImage = r.type === 'image' || /\.(jpg|jpeg|png|gif|webp|bmp|ico|svg)$/i.test(fn);
+
+  // 关闭旧播放器
+  closePlayer();
+
+  var overlay = document.getElementById('player-overlay');
+  var loading = document.getElementById('play-loading');
+  var errorEl = document.getElementById('play-error');
+  var vWrap = document.getElementById('play-video-wrap');
+  var aWrap = document.getElementById('play-audio-wrap');
+  var iWrap = document.getElementById('play-image-wrap');
+  var video = document.getElementById('play-video');
+  var audioEl = document.getElementById('play-audio');
+  var imgEl = document.getElementById('play-image');
+  var errorMsg = document.getElementById('play-error-msg');
+
+  // 重置所有面板
+  vWrap.style.display = 'none';
+  aWrap.style.display = 'none';
+  iWrap.style.display = 'none';
+  loading.classList.remove('show');
+  errorEl.classList.remove('show');
+  var _errActionsEl = document.getElementById('play-error-actions');
+  if (_errActionsEl) { _errActionsEl.innerHTML = ''; _errActionsEl.classList.remove('show'); }
+  _playingKey = key;
+  document.getElementById('play-title').textContent = fn;
+
+  overlay.style.display = 'flex';
+  loading.classList.add('show');
+
+  // ★ 1.1.23 MKV（Matroska）容器：浏览器 <video> 原生无法解码（Chrome/Android WebView 均不支持），
+  //   没必要再去等服务器代理（遇 CDN 限流还要重试数秒才失败）→ 直接说明并给出本机直链下载
+  var isMkv = /\.mkv($|\?)/i.test(fn) || /mtp=video_x_matroska/i.test(url) || ct === 'video/x-matroska';
+  if (isMkv && !isImage && !isAudio && !isTS && !isM3u8) {
+    loading.classList.remove('show');
+    showPlayError('该视频是 MKV（Matroska）封装，浏览器无法在线解码播放。请点下方「本机直链下载」，下载后用本地播放器（VLC / MX Player / 迅雷播放器）打开。',
+                  directActionsHtml(key));
+    return;
+  }
+
+  // ★ 始终尝试播放，让浏览器和服务端判断是否支持
+  if (isImage) {
+    document.getElementById('play-type-badge').textContent = '🖼 图片';
+    imgEl.onerror = function() {
+      loading.classList.remove('show');
+      showPlayError('图片加载失败，可能链接已过期或格式不支持', directActionsHtml(key));
+    };
+    imgEl.onload = function() { loading.classList.remove('show'); };
+    imgEl.src = proxyUrl;
+    iWrap.style.display = 'block';
+
+  } else if (isAudio) {
+    document.getElementById('play-type-badge').textContent = '🎵 音频';
+    document.getElementById('play-audio-name').textContent = fn;
+    audioEl.addEventListener('error', function() {
+      loading.classList.remove('show');
+      showPlayError('音频文件无法播放，可能格式不支持或链接已过期', directActionsHtml(key));
+    }, { once: true });
+    audioEl.addEventListener('loadedmetadata', function() { loading.classList.remove('show'); }, { once: true });
+    audioEl.src = proxyUrl;
+    aWrap.style.display = 'block';
+    if (typeof Plyr !== 'undefined') {
+      _player = new Plyr(audioEl, {
+        controls: ['play','progress','current-time','duration', 'settings'],
+      });
+    }
+    audioEl.play().catch(function() { /* 静默 */ });
+
+  } else {
+    // 默认按视频播放，对 m3u8/TS 流用专用播放器，其余用原生 video
+    // （isTS/isHls 已在函数头从 URL/文件名预检测完毕）
+
+    // 超时兜底（大文件 >500MB 给 40s，普通文件 15s）
+    var fileSize = r.contentLength || 0;
+    var timeoutMs = fileSize > 500 * 1024 * 1024 ? 40000 : 15000;
+    var loadTimer = setTimeout(function() {
+      if (video.readyState < 1) {
+        loading.classList.remove('show');
+        // ★ 超时也可能是服务端代理 502（如迅雷 CDN 限流，每轮代理重试要数秒）：统一走探测再展示
+        showProxyAwareError('视频加载超时，可能文件过大或链接失效');
+      }
+    }, timeoutMs);
+
+    // ★ 1.1.23 播放失败前的轻量探测：先问一次服务器代理（Range 2 字节），
+    //   若服务端 502（如迅雷 CDN 对服务器 IP 限流）就展示服务端原因 +「本机直链下载」，避免盲等重试
+    var _proxyProbed = false;
+    function showProxyAwareError(fallbackMsg) {
+      var k = _playingKey || key;
+      if (_proxyProbed) { showPlayError(fallbackMsg, directActionsHtml(k)); return; }
+      _proxyProbed = true;
+      probeProxyPlay(k).then(function(info) {
+        showPlayError((!info.ok && info.detail) ? info.detail : fallbackMsg, directActionsHtml(k));
+      });
+    }
+
+    if (isTS && typeof mpegts !== 'undefined') {
+      // TS 流 → mpegts.js（浏览器无法原生解码 video/mp2t）
+      document.getElementById('play-type-badge').textContent = '🎬 TS流';
+      var tsPlayer = mpegts.createPlayer({
+        type: 'mpegts', isLive: false,
+        url: proxyUrl,
+        enableWorker: false,
+        lazyLoad: true,
+        seekType: 'range',
+      });
+      tsPlayer.attachMediaElement(video);
+      tsPlayer.load();
+      tsPlayer.on(mpegts.Events.METADATA_ARRIVED, function() {
+        loading.classList.remove('show');
+        clearTimeout(loadTimer);
+        video.play().catch(function(){});
+      });
+      tsPlayer.on(mpegts.Events.ERROR, function() {
+        loading.classList.remove('show');
+        clearTimeout(loadTimer);
+        tsPlayer.destroy();
+        showProxyAwareError('TS 流解码失败');
+      });
+      // 如果 meta 已到达但 Plyr 仍显示 loading，video 的 canplay 事件做二次保险
+      video.addEventListener('canplay', function() { loading.classList.remove('show'); }, { once: true });
+      video._mpegts = tsPlayer;
+
+    } else if (isM3u8 && typeof Hls !== 'undefined' && Hls.isSupported()) {
+      // HLS (m3u8) 流 → 用 Hls.js 加载
+      document.getElementById('play-type-badge').textContent = '🎬 HLS';
+      var hls = new Hls({ enableWorker: false });
+      hls.loadSource(proxyUrl);
+      hls.attachMedia(video);
+      hls.on(Hls.Events.MANIFEST_PARSED, function() {
+        loading.classList.remove('show');
+        clearTimeout(loadTimer);
+        video.play().catch(function(){});
+      });
+      hls.on(Hls.Events.ERROR, function(evt, data) {
+        if (data.fatal) {
+          loading.classList.remove('show');
+          clearTimeout(loadTimer);
+          hls.destroy();
+          showProxyAwareError('HLS 流加载失败: ' + (data.type || '未知错误'));
+        }
+      });
+      // 保存 hls 引用以便 closePlayer 时销毁
+      video._hls = hls;
+    } else {
+      // 普通视频 (mp4/webm/TS) → 原生 video
+      document.getElementById('play-type-badge').textContent = isTS ? '🎬 TS流' : '🎬 视频';
+
+      // ★ 稳定重试引擎：按 error.code 分流 + seeking 保护 + 重建 loadTimer
+      var _retries = 0;
+      var _maxRetries = 3;          // ★ 1.1.23：5 → 3（代理失败已由探测拦截，正常 seek 抖动 3 次足够）
+      var _seeking = false;
+      var _retryPending = false;
+      var _seekDebounce = null;  // ★ seek 防抖 Timer
+
+      function createLoadTimer(v) {
+        return setTimeout(function() {
+          if (v && v.readyState < 1) {
+            loading.classList.remove('show');
+            if (_retries < _maxRetries) {
+              triggerRetry(v, 'load timeout');
+            } else {
+              showPlayError('视频加载超时，可能文件过大或链接失效', directActionsHtml(_playingKey));
+            }
+          }
+        }, timeoutMs);
+      }
+
+      function recreatePlayer() {
+        if (_player) { _player.destroy(); _player = null; }
+        var oldVideo = document.getElementById('play-video');
+        // 创建全新 video 元素替换旧的（旧元素已被浏览器标记为 error 态 → 无法恢复）
+        var newVideo = document.createElement('video');
+        newVideo.id = 'play-video';
+        newVideo.controls = true;
+        newVideo.playsInline = true;
+        // ★ 预加载策略优化（2026-07-31）：
+        //   - auto: 浏览器在当前播放位置附近预缓冲数 MB，大幅减少 seek 延迟
+        //   - 原 metadata: 只下载文件头，每次 seek 都触发新的 Range 代理请求 → 连续 seek 卡顿
+        newVideo.preload = 'auto';
+        newVideo.controlsList = 'nodownload';
+        newVideo.style.cssText = oldVideo.style.cssText;
+        while (oldVideo.firstChild) newVideo.appendChild(oldVideo.firstChild);
+        oldVideo.parentNode.replaceChild(newVideo, oldVideo);
+        // 清理旧引用
+        oldVideo.removeAttribute('src'); oldVideo.load();
+        return newVideo;
+      }
+
+      function triggerRetry(v, reason) {
+        if (_retryPending) return;
+        loading.classList.remove('show');
+        clearTimeout(loadTimer);
+        if (_retries >= _maxRetries) {
+          showPlayError('视频播放失败（已重试' + _maxRetries + '次）原因: ' + reason, directActionsHtml(_playingKey));
+          return;
+        }
+        _retries++;
+        _retryPending = true;
+        var delay = Math.min(800 + _retries * 300, 3000);
+        setTimeout(function() {
+          _retryPending = false;
+          var newV = recreatePlayer();
+          _seeking = false;
+          newV.addEventListener('seeking',  function() { _seeking = true; });
+          newV.addEventListener('seeked',   function() { _seeking = false; });
+          newV.addEventListener('loadedmetadata', function() { loading.classList.remove('show'); clearTimeout(loadTimer); }, { once: true });
+          newV.addEventListener('stalled', function() {
+            if (!_seeking && newV.readyState < 2 && !_retryPending) newV.load();
+          });
+          setupRetry(newV); initPlyr(newV);
+          loadTimer = createLoadTimer(newV);
+          newV.src = proxyUrl + '?retry=' + _retries + '.' + Date.now();
+        }, delay);
+      }
+
+      function setupRetry(video) {
+        video.addEventListener('seeking',  function() { _seeking = true; });
+        video.addEventListener('seeked',   function() { _seeking = false; });
+
+        // ★ canplay → 复位重试配额（每次成功播放都是新开始）
+        video.addEventListener('canplay',  function() { _retries = 0; });
+        video.addEventListener('playing',  function() { _retries = 0; });
+
+        // ★ Seek 防抖 200ms（2026-08-01 优化）：合并连续拖动，减少 60-80% 代理请求
+        video.addEventListener('seeking', function() {
+          if (_seekDebounce) return; // 不重复启动
+          _seekDebounce = setTimeout(function() { _seekDebounce = null; }, 200);
+        });
+
+        video.addEventListener('error', function() {
+          var code = video.error ? video.error.code : 0;
+          if (code === 1) return;  // ★ MEDIA_ERR_ABORTED: seek 正常行为
+          // ★ seeking 中的错误 → 不扣重试配额
+          if (_seeking) { video.load(); return; }
+          // ★ 1.1.23：首次失败先轻量探测服务器代理（一次 Range 2 字节请求）
+          //    - 代理 502（迅雷 CDN 限流等）→ 直接展示服务端原因 + 本机直链下载，不再盲目重试
+          //    - 代理正常且 error.code=4 → 浏览器不支持该格式（MKV/HEVC 等）→ 提示并给直链下载
+          //    - 代理正常、其他错误 → 走原有重建重试
+          if (!_proxyProbed) {
+            _proxyProbed = true;
+            loading.classList.remove('show');
+            clearTimeout(loadTimer);
+            var _k = _playingKey;
+            probeProxyPlay(_k).then(function(info) {
+              if (!info.ok) {
+                showPlayError(info.detail || '服务器无法访问该资源', directActionsHtml(_k));
+              } else if (code === 4) {
+                showPlayError('浏览器不支持该视频格式（可能是 MKV/HEVC 等编码），请下载后用本地播放器打开', directActionsHtml(_k));
+              } else {
+                triggerRetry(video, 'error code=' + code);
+              }
+            });
+            return;
+          }
+          if (code === 4) {
+            showPlayError('浏览器不支持该视频格式（可能是 MKV/HEVC 等编码），请下载后用本地播放器打开', directActionsHtml(_playingKey));
+            return;
+          }
+          triggerRetry(video, 'error code=' + code);
+        });
+        video.addEventListener('stalled', function() {
+          if (!_seeking && video.readyState < 2 && !_retryPending && _retries < _maxRetries) {
+            video.load();
+          }
+        });
+      }
+
+      function initPlyr(v) {
+        if (typeof Plyr !== 'undefined') {
+          _player = new Plyr(v, {
+            controls: ['play-large','play','progress','current-time','duration',
+                       'settings','pip','fullscreen'],
+            settings: ['quality', 'speed'],
+            speed: { selected: 1, options: [0.5, 0.75, 1, 1.25, 1.5, 2] },
+          });
+        }
+      }
+
+      setupRetry(video);
+      initPlyr(video);
+      video.addEventListener('loadedmetadata', function() { loading.classList.remove('show'); clearTimeout(loadTimer); }, { once: true });
+      video.src = proxyUrl + '?t=' + Date.now();
+    }
+
+    vWrap.style.display = 'block';
+    // 非 HLS/TS 才直接 play（HLS 在 MANIFEST_PARSED、TS 在 METADATA_ARRIVED 中 play）
+    if (!isM3u8 && !isTS) {
+      video.play().catch(function() { /* 静默 */ });
+    }
+  }
+}
+
+// ─── 本机直链兜底（服务器 IP 被源站限流 / 格式不支持时，用当前设备的浏览器直接连源站）──
+//   直链导航/下载不经过 CORS：桌面浏览器新标签页直接下载；安卓 App 内由 WebView DownloadListener 交给系统下载器
+function directDownload(key) {
+  var r = findResource(key);
+  if (!r || !r.url) { toast('资源不存在', 'err'); return; }
+  var a = document.createElement('a');
+  a.href = r.url;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.download = r.filename || '';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function() { try { a.remove(); } catch (e) {} }, 1500);
+}
+
+function copyDirectLink(key) {
+  var r = findResource(key);
+  if (!r || !r.url) return;
+  var done = function() { toast('直链已复制，可粘贴到浏览器或下载工具', 'ok'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(r.url).then(done).catch(function() { prompt('复制以下直链:', r.url); });
+  } else {
+    prompt('复制以下直链:', r.url);
+  }
+}
+
+function directActionsHtml(key) {
+  var r = findResource(key);
+  if (!r) return '';
+  var h = '<button class="btn-direct-dl" onclick="event.stopPropagation();directDownload(\'' + r.key + '\')">⬇ 本机直链下载</button>';
+  h += '<button class="btn-copy-link" onclick="event.stopPropagation();copyDirectLink(\'' + r.key + '\')">📋 复制直链</button>';
+  return h;
+}
+
+// ★ 轻量探测 proxy_play 当前状态（只请求 Range 2 字节，随即中断，不消费整个文件）
+//   ok:true → 服务器代理可用；ok:false → detail 为服务端返回的可读原因（如迅雷 CDN 403 限流）
+function probeProxyPlay(key) {
+  return new Promise(function(resolve) {
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var settled = false;
+    function done(v) { if (settled) return; settled = true; try { if (ctrl) ctrl.abort(); } catch (e) {} resolve(v); }
+    var opts = { headers: { 'Range': 'bytes=0-1' }, cache: 'no-store' };
+    if (ctrl) opts.signal = ctrl.signal;
+    fetch(apiBase + '/api/rdm/proxy_play/' + encodeURIComponent(key), opts).then(function(resp) {
+      if (resp.status === 200 || resp.status === 206) { done({ ok: true, status: resp.status }); return; }
+      var s = resp.status;
+      resp.text().then(function(t) {
+        var msg = '';
+        try { msg = (JSON.parse(t) || {}).detail || ''; } catch (e) {}
+        done({ ok: false, detail: msg || ('服务器代理返回 HTTP ' + s) });
+      }).catch(function() { done({ ok: false, detail: '服务器代理返回 HTTP ' + s }); });
+    }).catch(function(e) {
+      if (e && e.name === 'AbortError') return;
+      done({ ok: false, detail: '无法连接服务器代理' });
+    });
+  });
+}
+
+function showPlayError(msg, actionsHtml) {
+  var errorEl = document.getElementById('play-error');
+  var errorMsg = document.getElementById('play-error-msg');
+  var actionsEl = document.getElementById('play-error-actions');
+  if (errorMsg) errorMsg.textContent = msg || '无法播放此文件';
+  if (actionsEl) {
+    actionsEl.innerHTML = actionsHtml || '';
+    actionsEl.classList.toggle('show', !!actionsHtml);
+  }
+  if (errorEl) errorEl.classList.add('show');
+  // 隐藏视频/音频/图片面板
+  ['play-video-wrap','play-audio-wrap','play-image-wrap'].forEach(function(id) {
+    var el = document.getElementById(id); if (el) el.style.display = 'none';
+  });
+}
+
+function closePlayer() {
+  if (_player) { _player.destroy(); _player = null; }
+  var video = document.getElementById('play-video');
+  var audioEl = document.getElementById('play-audio');
+  var imgEl = document.getElementById('play-image');
+  // 销毁 Hls.js / mpegts.js 实例
+  if (video._hls) { video._hls.destroy(); video._hls = null; }
+  if (video._mpegts) { video._mpegts.destroy(); video._mpegts = null; }
+  video.pause(); video.removeAttribute('src'); video.load();
+  audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load();
+  imgEl.removeAttribute('src');
+  document.getElementById('player-overlay').style.display = 'none';
+}
+
+document.getElementById('play-close').addEventListener('click', closePlayer);
+
+// 点击遮罩层关闭
+document.getElementById('player-overlay').addEventListener('click', function(e) {
+  if (e.target === this) closePlayer();
+});
+
+// ─── 直链解析 ─────────────────────────────────
+async function parseUrl() {
+  var input = document.getElementById('url-parse-input');
+  var btn = document.getElementById('url-parse-btn');
+  var status = document.getElementById('parse-status');
+  var url = input.value.trim();
+  if (!url) { toast('请输入直链地址', 'warn'); return; }
+
+  btn.disabled = true; status.textContent = '⏳ 解析中...';
+
+  try {
+    // 获取文件信息
+    var infoResp = await fetch(apiBase + '/api/proxy-info?url=' + encodeURIComponent(url));
+    var info = await infoResp.json();
+    if (!info.filename && !info.file_size) {
+      status.textContent = '❌ 无法解析该链接';
+      btn.disabled = false;
+      return;
+    }
+
+    // 生成唯一 key
+    var key = hashStr(url);
+
+    // 提取域名
+    var domain = '';
+    try { domain = new URL(url).hostname.replace('www.', ''); } catch(e) {}
+
+    // 推断分类
+    var rtype = 'other';
+    if (info.category === '视频') rtype = 'video';
+    else if (info.category === '音频') rtype = 'audio';
+    else if (info.category === '图片') rtype = 'image';
+
+    // 推送到服务端
+    var pushResp = await fetch(apiBase + '/api/rdm/push_info', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        items: [{
+          key: key,
+          url: url,
+          filename: info.filename || 'download',
+          contentLength: info.file_size || 0,
+          contentType: info.mime_type || '',
+          type: rtype,
+          sourceDomain: domain
+        }]
+      })
+    });
+    var pushData = await pushResp.json();
+    if (!pushData.ok) { status.textContent = '❌ 添加失败'; btn.disabled = false; return; }
+
+    status.textContent = '✅ 已添加 ' + info.filename;
+    input.value = '';
+    btn.disabled = false;
+    refresh();
+    setTimeout(function() { status.textContent = ''; }, 3000);
+  } catch(e) {
+    status.textContent = '❌ ' + (e.message || '解析失败');
+    btn.disabled = false;
+  }
+}
+
+// ★ 简单哈希函数，用 URL 生成唯一 key
+function hashStr(s) {
+  var h = 0;
+  for (var i = 0; i < s.length; i++) {
+    h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+// ★ 回车键触发解析
+document.getElementById('url-parse-input').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') parseUrl();
+});
+
+// ─── 文件名修改 ──────────────────────────────
+function startRename(key) {
+  // 兼容旧调用，转发到 editResource
+  return editResource(key);
+}
+
+var _editingKey = null;
+
+function editResource(key) {
+  var r = findResource(key);
+  if (!r) { toast('资源不存在', 'err'); return; }
+  _editingKey = key;
+  document.getElementById('edit-filename').value = r.filename || '';
+  document.getElementById('edit-type').value = r.type || 'other';
+  document.getElementById('edit-size').value = r.contentLength || 0;
+  document.getElementById('edit-url').value = r.url || '';
+  document.getElementById('edit-domain').value = r.sourceDomain || '';
+  document.getElementById('edit-cookie').value = r.cookies || '';
+  document.getElementById('edit-overlay').classList.add('show');
+  setTimeout(function() { document.getElementById('edit-filename').focus(); }, 100);
+}
+
+function closeEdit() {
+  document.getElementById('edit-overlay').classList.remove('show');
+  _editingKey = null;
+}
+
+document.getElementById('edit-close').addEventListener('click', closeEdit);
+document.getElementById('edit-cancel').addEventListener('click', closeEdit);
+
+document.getElementById('edit-save').addEventListener('click', async function() {
+  if (!_editingKey) return;
+  var key = _editingKey;
+  var data = {
+    filename: document.getElementById('edit-filename').value.trim(),
+    type: document.getElementById('edit-type').value,
+    contentLength: parseInt(document.getElementById('edit-size').value) || 0,
+    url: document.getElementById('edit-url').value.trim(),
+    sourceDomain: document.getElementById('edit-domain').value.trim(),
+    cookies: document.getElementById('edit-cookie').value.trim(),
+  };
+  if (!data.filename) { toast('文件名不能为空', 'warn'); return; }
+  if (!data.url) { toast('URL 不能为空', 'warn'); return; }
+  try {
+    var resp = await fetch(apiBase + '/api/rdm/pushed_resources/' + key, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    var r = await resp.json();
+    if (!r.ok) { toast('保存失败', 'err'); return; }
+    // 更新本地 + 重渲染
+    refresh();
+    closeEdit();
+    toast('已保存修改', 'ok');
+  } catch(e) {
+    toast('保存失败: ' + e.message, 'err');
+  }
+});
+
+// 点击遮罩关闭编辑框
+document.getElementById('edit-overlay').addEventListener('click', function(e) {
+  if (e.target === this) closeEdit();
+});
+</script>
+</body>
+</html>
